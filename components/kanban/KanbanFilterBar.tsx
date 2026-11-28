@@ -1,6 +1,6 @@
 "use client"
 
-import { Search, Sparkles, X } from "lucide-react"
+import { Search, X } from "lucide-react"
 import { Input, Select } from "@/components/ui/primitives"
 import { LEAD_STATUSES, STATUS_LABEL, TEMPERATURAS, TEMP_LABEL } from "@/lib/labels"
 import { ORIGENS, type LeadStatus, type Origem, type Temperatura } from "@/lib/mock-data"
@@ -69,11 +69,7 @@ export function KanbanFilterBar({
 
   return (
     <>
-      <div className="relative mb-3 flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/0 via-primary/70 to-primary/0"
-        />
+      <div className="relative mb-3 flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -102,10 +98,9 @@ export function KanbanFilterBar({
               onClick={() => setFilterReativados((p) => !p)}
               className={chip(
                 filterReativados,
-                "border-amber-500 bg-amber-500 text-stone-950 font-bold shadow-sm dark:bg-amber-400 dark:text-stone-950"
+                "border-amber-500/60 bg-amber-100 text-amber-900 font-medium dark:bg-amber-400/20 dark:text-amber-200"
               )}
             >
-              <Sparkles className="size-3.5 inline mr-1" />
               Reativados ({leadsReativadosCount})
             </button>
           )}

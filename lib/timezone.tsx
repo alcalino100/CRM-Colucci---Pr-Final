@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Clock } from "lucide-react"
 import { safeSetInterval } from "@/hooks/use-safe-interval"
 
 const BRT = "America/Sao_Paulo"
@@ -48,20 +47,18 @@ export function BRTClock() {
           year: "numeric",
           hour: "2-digit",
           minute: "2-digit",
-          second: "2-digit",
         })
       )
     }
     update()
-    const stopInterval = safeSetInterval(update, 1000)
+    const stopInterval = safeSetInterval(update, 15000)
     return () => stopInterval()
   }, [])
 
   return (
-    <div className="flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground tabular-nums">
-      <Clock className="size-3.5 shrink-0" />
+    <div className="hidden items-center gap-1.5 text-xs text-muted-foreground tabular-nums md:flex" title="Horário de Brasília">
       <span>{time}</span>
-      <span className="text-[10px] font-bold text-primary/60">BRT</span>
+      <span className="text-muted-foreground/70">Brasília</span>
     </div>
   )
 }

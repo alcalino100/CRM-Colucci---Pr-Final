@@ -36,8 +36,8 @@ export const BRAND_DEFAULTS: BrandSettings = {
   logo_url: null,
   favicon_url: null,
   cor_primaria: "#b22222",
-  fonte_titulo: "Space Grotesk",
-  fonte_texto: "Inter",
+  fonte_titulo: "Geist",
+  fonte_texto: "Geist",
   sidebar_bg: "#0a0a0a",
   sidebar_fg: "#fafafa",
   sidebar_accent: "#262626",
@@ -45,8 +45,11 @@ export const BRAND_DEFAULTS: BrandSettings = {
 }
 
 // Fontes permitidas (Google Fonts) — whitelist contra injeção.
-export const FONTES_TITULO = ["Space Grotesk", "Archivo", "Sora", "Montserrat", "Poppins", "Inter"]
-export const FONTES_TEXTO = ["Inter", "Roboto", "Archivo", "Sora", "Montserrat", "Poppins"]
+export const FONTES_TITULO = ["Geist", "Space Grotesk", "Archivo", "Sora", "Montserrat", "Poppins", "Inter"]
+export const FONTES_TEXTO = ["Geist", "Inter", "Roboto", "Archivo", "Sora", "Montserrat", "Poppins"]
+
+// Valores antigos que vinham como padrão da marca: tratados como "sem escolha" para o app usar a fonte atual (Geist).
+const FONTES_PADRAO_ANTIGAS = new Set(["Space Grotesk", "Inter", "Geist"])
 
 // Marca embutida no HTML pelo servidor (sem flash). Nulo no SSR/pré-render.
 export function getInitialBrand(): Partial<BrandSettings> | null {
@@ -76,7 +79,7 @@ export function applyBrand(b: Partial<BrandSettings>): void {
       link.href = b.favicon_url
     }
     const fams = [b.fonte_titulo, b.fonte_texto].filter(
-      (f): f is string => !!f && [...FONTES_TITULO, ...FONTES_TEXTO].includes(f),
+      (f): f is string => !!f && !FONTES_PADRAO_ANTIGAS.has(f) && [...FONTES_TITULO, ...FONTES_TEXTO].includes(f),
     )
     if (fams.length) {
       const id = "master-fonts"
@@ -87,8 +90,8 @@ export function applyBrand(b: Partial<BrandSettings>): void {
         link.href = `https://fonts.googleapis.com/css2?${[...new Set(fams)].map((f) => `family=${f.replace(/ /g, "+")}:wght@400;500;600;700`).join("&")}&display=swap`
         document.head.appendChild(link)
       }
-      if (b.fonte_texto) document.documentElement.style.setProperty("--font-inter", `'${b.fonte_texto}', sans-serif`)
-      if (b.fonte_titulo) document.documentElement.style.setProperty("--font-jakarta", `'${b.fonte_titulo}', sans-serif`)
+      if (b.fonte_texto && !FONTES_PADRAO_ANTIGAS.has(b.fonte_texto)) document.documentElement.style.setProperty("--font-inter", `'${b.fonte_texto}', sans-serif`)
+      if (b.fonte_titulo && !FONTES_PADRAO_ANTIGAS.has(b.fonte_titulo)) document.documentElement.style.setProperty("--font-jakarta", `'${b.fonte_titulo}', sans-serif`)
     }
   } catch { /* best-effort */ }
 }

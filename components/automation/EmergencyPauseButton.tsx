@@ -59,10 +59,10 @@ export function EmergencyPauseButton({ compact = false }: { compact?: boolean })
         onClick={alternar}
         disabled={carregando}
         className={cn(
-          "inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold transition disabled:opacity-50",
+          "inline-flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50",
           estado.pausado
-            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
-            : "border-red-500/50 bg-red-500/15 text-red-400 hover:bg-red-500/25",
+            ? "border-emerald-500/40 bg-transparent text-emerald-400 hover:bg-emerald-500/10"
+            : "border-white/15 bg-transparent text-sidebar-foreground/85 hover:border-red-500/50 hover:text-red-400",
         )}
       >
         {carregando ? <Loader2 className="size-4 animate-spin" /> : estado.pausado ? <Play className="size-4" /> : <Pause className="size-4" />}
