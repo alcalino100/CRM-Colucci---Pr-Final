@@ -32,6 +32,7 @@ import { usePresenca } from "@/lib/presence"
 import { OnlineDot } from "@/components/online-dot"
 import { Card, CardContent, CardHeader, CardTitle, Badge, Skeleton } from "@/components/ui/primitives"
 import { PageHeading } from "@/components/ui/page-heading"
+import { Contagem, cascata } from "@/components/ui/motion"
 import { KanbanBoard } from "@/components/kanban-board"
 import { brl, fmtDate, fmtDuracao, STATUS_LABEL, STATUS_VARIANT } from "@/lib/labels"
 import { ORIGENS, type LeadStatus, type Origem } from "@/lib/mock-data"
@@ -291,10 +292,10 @@ export default function DashboardGestaoPage() {
       {/* KPIs */}
       <h2 className="text-sm font-medium text-muted-foreground">Hoje</h2>
       <div className="-mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Leads ativos" value={String(kpis.ativos)} />
-        <Kpi label="Visitas esta semana" value={String(kpis.visitasSemana)} />
-        <Kpi label="Valor em propostas" value={brl(kpis.valorPropostas)} />
-        <Kpi label="Valor total fechado" value={brl(kpis.valorFechado)} accent />
+        <Kpi i={0} label="Leads ativos" valor={kpis.ativos} />
+        <Kpi i={1} label="Visitas esta semana" valor={kpis.visitasSemana} />
+        <Kpi i={2} label="Valor em propostas" valor={kpis.valorPropostas} formato={brl} />
+        <Kpi i={3} label="Valor total fechado" valor={kpis.valorFechado} formato={brl} accent />
       </div>
 
       {/* Charts */}
@@ -460,11 +461,13 @@ export default function DashboardGestaoPage() {
   )
 }
 
-function Kpi({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function Kpi({ label, valor, formato, accent, i }: { label: string; valor: number; formato?: (n: number) => string; accent?: boolean; i: number }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="reveal rounded-xl border border-border bg-card p-5" style={cascata(i + 2)}>
       <p className="truncate text-sm text-muted-foreground">{label}</p>
-      <p className={cn("mt-2 font-display text-[32px] font-medium leading-none tracking-[-0.02em] tabular-nums", accent && "text-primary")}>{value}</p>
+      <p className={cn("mt-2 font-display text-[32px] font-medium leading-none tracking-[-0.02em]", accent && "text-primary")}>
+        <Contagem valor={valor} formato={formato} />
+      </p>
     </div>
   )
 }

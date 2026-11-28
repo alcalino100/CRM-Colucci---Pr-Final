@@ -20,6 +20,8 @@ import { NotificationBell } from "@/components/notification-bell"
 import { CrmTicker } from "@/components/crm-ticker"
 import { DailySummary } from "@/components/daily-summary"
 import { SaleCelebrationProvider } from "@/components/sale-celebration"
+import { BootLoader } from "@/components/boot-loader"
+import { agendarPrecarga, cancelarPrecarga } from "@/lib/precarga"
 import { WhatsAppStatusProvider } from "@/lib/whatsapp-status-context"
 import { WhatsAppEmergencyBanner } from "@/components/whatsapp/WhatsAppEmergencyBanner"
 import { WhatsAppStatusIndicator } from "@/components/whatsapp/WhatsAppStatusIndicator"
@@ -159,7 +161,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [pathname])
 
   if (loading || !user) {
-    return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>
+    return <BootLoader />
   }
 
   const nivel = nivelRole(user.role)
@@ -199,6 +201,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         ? `${item.href}${gestorQuery}` : item.href
       return (
         <Link key={item.href} href={href}
+          onMouseEnter={() => agendarPrecarga(item.href)} onFocus={() => agendarPrecarga(item.href)} onMouseLeave={cancelarPrecarga}
           aria-current={active ? "page" : undefined}
           className={cn("relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150",
             active

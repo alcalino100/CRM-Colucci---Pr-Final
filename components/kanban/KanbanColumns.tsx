@@ -151,12 +151,12 @@ export function KanbanColumns({
         <DragDropContext onDragEnd={onDragEnd}>
           <div className="kanban-scroll w-full flex-1 overflow-x-auto overflow-y-hidden pb-3">
             <div className={`flex w-max flex-nowrap gap-4 ${heightClass}`}>
-              {statuses.map((status) => {
+              {statuses.map((status, idx) => {
                 const col = byStatus(status)
                 return (
                   <Droppable droppableId={status} key={status}>
                     {(provided, snapshot) => (
-                      <div className="flex w-72 flex-shrink-0 flex-col">
+                      <div className="reveal flex w-72 flex-shrink-0 flex-col" style={{ ["--d" as string]: `${Math.min(idx, 5) * 50}ms` }}>
                         <div
                           className="mb-2 flex h-10 shrink-0 items-center justify-between rounded-t-xl border border-b-0 border-border bg-card px-3"
                         >

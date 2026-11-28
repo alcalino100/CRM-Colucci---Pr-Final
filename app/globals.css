@@ -270,3 +270,30 @@
     min-width: 44px;
   }
 }
+
+
+/* ===========================================================
+   Movimento (uma curva e poucas durações): entrada única, sem loops.
+   Respeita prefers-reduced-motion pela regra global acima.
+   =========================================================== */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes letter-in {
+  from { opacity: 0; transform: translateY(0.4em); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes draw {
+  from { stroke-dashoffset: var(--len, 1); }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.reveal { animation: rise 420ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+.page-enter { animation: rise 280ms var(--ease-out) both; }
+.letra { display: inline-block; animation: letter-in 520ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+.traco { stroke-dasharray: var(--len, 1); animation: draw 1400ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+.surgir { animation: fade-in 700ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
