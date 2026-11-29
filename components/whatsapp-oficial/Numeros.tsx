@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { Pencil, RefreshCw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Label, Select, useToast } from "@/components/ui/primitives"
-import { explicarNomeExibicao, explicarStatusNumero, LIMITE_LEGIVEL } from "@/lib/whatsapp-oficial/status-texto"
+import { explicarNomeExibicao, explicarStatusNumero, LIMITE_LEGIVEL, traduzirProblemas } from "@/lib/whatsapp-oficial/status-texto"
 import { chamar, type Canal, type DadosOficial } from "./use-oficial"
 
 type Vivo = { saude?: { pode: string | null; problemas: { entidade: string; codigo: number | null; descricao: string; solucao: string | null }[] } | null; conta?: { pagamento: boolean | null; verificacaoEmpresa: string | null; revisaoConta: string | null } | null; statusNome: string | null; novoNome: string | null; statusNovoNome: string | null; statusNumero: string | null; qualidade: string | null; limite: string | null; modoConta: string | null }
@@ -32,8 +32,10 @@ function StatusVivo({ canalId }: { canalId: string }) {
         {v.conta?.verificacaoEmpresa && <Badge variant={v.conta.verificacaoEmpresa === "verified" ? "green" : "gray"}>Empresa: {v.conta.verificacaoEmpresa === "verified" ? "verificada" : v.conta.verificacaoEmpresa.replace(/_/g, " ")}</Badge>}
       </div>
       {nome.gravidade !== "ok" && <p className="text-xs text-muted-foreground">{nome.ajuda}</p>}
-      {v.conta?.pagamento === false && <p className="text-xs text-red-700">Sem forma de pagamento a Meta aceita o envio, mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.</p>}
-      {(v.saude?.problemas ?? []).map((p, i) => <p key={i} className="text-xs text-red-700">{p.descricao}{p.solucao ? ` — ${p.solucao}` : ""}</p>)}
+      {v.conta?.pagamento === false && !traduzirProblemas(v.saude?.problemas ?? []).some((p) => p.titulo.includes("pagamento")) && <p className="text-xs text-red-700">Sem forma de pagamento a Meta aceita o envio, mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.</p>}
+      {traduzirProblemas(v.saude?.problemas ?? []).map((p, i) => (
+        <p key={i} className={p.gravidade === "erro" ? "text-xs text-red-700" : "text-xs text-amber-800"}><b>{p.titulo}.</b> {p.ajuda}</p>
+      ))}
     </div>
   )
 }

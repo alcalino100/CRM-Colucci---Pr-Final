@@ -4,7 +4,7 @@ import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirGestor, negarAcesso } from "@/lib/auth/sessao"
 import { enviarModeloOficial, enviarTextoOficial, listarModelos, saudeDoEnvio, situacaoDaConta, statusDoNumero } from "@/lib/whatsapp-oficial/client"
 import { instanceDoCanal, segredoApp, statusConfiguracao, tokenVerificacao } from "@/lib/whatsapp-oficial/config"
-import { explicarNomeExibicao, explicarStatusNumero, LIMITE_LEGIVEL } from "@/lib/whatsapp-oficial/status-texto"
+import { explicarNomeExibicao, explicarStatusNumero, LIMITE_LEGIVEL, traduzirProblemas } from "@/lib/whatsapp-oficial/status-texto"
 import { registrarEnvioOficial } from "@/lib/whatsapp-oficial/envio"
 import { dentroDaJanela } from "@/lib/whatsapp-oficial/janela"
 
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       const saude = await saudeDoEnvio(cn.phone_number_id)
       if (saude.ok) {
         const pode = saude.pode === "AVAILABLE"
-        passo(`Pode enviar ("${cn.nome}")`, pode, pode ? "A Meta informa que o número está liberado para enviar." : `${saude.pode ?? "indefinido"}${saude.problemas.length ? ": " + saude.problemas.map((p) => `${p.descricao}${p.solucao ? ` (${p.solucao})` : ""}`).join(" | ") : ""}`)
+        passo(`Pode enviar ("${cn.nome}")`, pode, pode ? "A Meta informa que o número está liberado para enviar." : `${saude.pode ?? "indefinido"}${traduzirProblemas(saude.problemas).length ? ": " + traduzirProblemas(saude.problemas).map((p) => `${p.titulo}. ${p.ajuda}`).join(" | ") : ""}`)
       }
       if (cn.waba_id) {
         const conta = await situacaoDaConta(cn.waba_id)

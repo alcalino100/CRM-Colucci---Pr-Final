@@ -30,3 +30,30 @@ export function explicarStatusNumero(status: string | null | undefined): { gravi
 }
 
 export const LIMITE_LEGIVEL: Record<string, string> = { TIER_50: "50 conversas/24h", TIER_250: "250 conversas/24h", TIER_1K: "1.000 conversas/24h", TIER_10K: "10.000 conversas/24h", TIER_100K: "100.000 conversas/24h", TIER_UNLIMITED: "ilimitado" }
+
+export type ProblemaBruto = { entidade: string; codigo: number | null; descricao: string; solucao: string | null }
+export type ProblemaTraduzido = { titulo: string; ajuda: string; gravidade: "erro" | "atencao" }
+
+/**
+ * Traduz os problemas de "saúde de envio" que a Meta devolve em inglês. Alguns não têm relação com mensagens
+ * (ex.: o recurso de chamadas por SIP) e são omitidos para não confundir. Problemas iguais em entidades diferentes viram um só.
+ */
+export function traduzirProblemas(lista: ProblemaBruto[]): ProblemaTraduzido[] {
+  const out: ProblemaTraduzido[] = []
+  const vistos = new Set<string>()
+  const add = (p: ProblemaTraduzido) => { if (!vistos.has(p.titulo)) { vistos.add(p.titulo); out.push(p) } }
+  for (const p of lista) {
+    const d = p.descricao.toLowerCase()
+    if (d.includes("sip") || d.includes("calling")) continue // chamadas de voz: não afeta o envio de mensagens
+    if (d.includes("payment method")) {
+      add({ titulo: "Problema na forma de pagamento da conta", gravidade: "erro", ajuda: "A Meta bloqueia o envio de mensagens iniciadas pela empresa enquanto a forma de pagamento estiver com erro. Em Configurações do negócio › Cobrança e pagamentos (ou WhatsApp Manager › Cobrança), troque ou valide o cartão e confirme que está vinculado à conta do WhatsApp Business." })
+    } else if (d.includes("not linked to your whatsapp account") || d.includes("otp")) {
+      add({ titulo: "Número ainda não registrado na conta", gravidade: "erro", ajuda: "Conclua a verificação por código: WhatsApp Manager › Números de telefone › o número › verificar/registrar, e digite o código recebido por SMS ou ligação de voz." })
+    } else if (d.includes("display name")) {
+      add({ titulo: "Nome de exibição ainda não aprovado", gravidade: "atencao", ajuda: "Aguarde a análise da Meta (horas a 2 dias úteis)." })
+    } else {
+      add({ titulo: p.descricao, gravidade: "atencao", ajuda: p.solucao ?? "Veja o detalhe em WhatsApp Manager." })
+    }
+  }
+  return out
+}
