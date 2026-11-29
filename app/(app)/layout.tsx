@@ -21,6 +21,7 @@ import { CrmTicker } from "@/components/crm-ticker"
 import { DailySummary } from "@/components/daily-summary"
 import { SaleCelebrationProvider } from "@/components/sale-celebration"
 import { BootLoader } from "@/components/boot-loader"
+import { LogoMarca } from "@/components/logo-marca"
 import { agendarPrecarga, cancelarPrecarga } from "@/lib/precarga"
 import { WhatsAppStatusProvider } from "@/lib/whatsapp-status-context"
 import { WhatsAppEmergencyBanner } from "@/components/whatsapp/WhatsAppEmergencyBanner"
@@ -218,8 +219,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <div className="flex items-center px-5 py-5">
         {brand?.logo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={brand.logo_url} alt={brand.brand_name} className="h-10 w-auto rounded-lg bg-white px-3 py-2 shadow-sm" />
+          <LogoMarca src={brand.logo_url} alt={brand.brand_name} prioridade largura={160} altura={64} className="h-10 w-auto rounded-lg bg-white px-3 py-2 shadow-sm" />
         ) : (
           <ColucciLogo />
         )}

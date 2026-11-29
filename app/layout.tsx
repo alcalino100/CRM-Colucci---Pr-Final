@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { AuthProvider } from '@/lib/auth-context'
 import { fetchBrandServer } from '@/lib/brand-server'
 import { BRAND_DEFAULTS } from '@/lib/master'
+import { SUPABASE_URL } from '@/lib/supabase/config'
 import './globals.css'
 
 // Os nomes das variáveis (--font-inter, --font-jakarta, --font-jetbrains) são mantidos porque o resto do código as referencia.
@@ -50,8 +51,11 @@ export default async function RootLayout({
     fonte_texto: brand.fonte_texto,
   }).replace(/</g, "\\u003c")
   return (
-    <html lang="pt-BR" className={`${sans.variable} ${display.variable} ${mono.variable} bg-background`} style={{ ["--primary" as string]: brand.cor_primaria }}>
+    <html lang="pt-BR" suppressHydrationWarning className={`${sans.variable} ${display.variable} ${mono.variable} bg-background`} style={{ ["--primary" as string]: brand.cor_primaria }}>
       <head>
+        {/* A conexão com o banco já é aberta enquanto a página carrega (poupa ~100–300 ms na primeira consulta). */}
+        <link rel="preconnect" href={new URL(SUPABASE_URL).origin} crossOrigin="" />
+        <script dangerouslySetInnerHTML={{ __html: `try{var n=navigator;if((n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4))document.documentElement.classList.add('lite')}catch(e){}` }} />
         <style dangerouslySetInnerHTML={{ __html: `:root{${bootStyle}}` }} />
         <script dangerouslySetInnerHTML={{ __html: `window.__BRAND__=${bootJson}` }} />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var d=document.documentElement;if(window.matchMedia('(prefers-color-scheme: dark)').matches){d.classList.add('dark')}window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(e){d.classList.toggle('dark',e.matches)})}catch(e){}})()` }} />

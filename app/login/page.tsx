@@ -2,6 +2,7 @@ import LoginForm from "@/components/LoginForm"
 import { fetchBrandServer } from "@/lib/brand-server"
 import { BRAND_DEFAULTS } from "@/lib/master"
 import { TextoAnimado } from "@/components/ui/motion"
+import { LogoMarca } from "@/components/logo-marca"
 
 // Página server-side: a logo da marca sai NO HTML (zero dependência de JS/hidratação).
 export default async function LoginPage() {
@@ -46,8 +47,7 @@ export default async function LoginPage() {
 
       <section className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-sm">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo} alt={brand.brand_name} className="reveal mb-10 h-14 w-auto" />
+          <LogoMarca src={logo} alt={brand.brand_name} prioridade largura={224} altura={88} className="reveal mb-10 h-14 w-auto" />
           <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em]"><TextoAnimado texto="Entrar" atraso={150} /></h1>
           <p className="reveal mb-8 mt-1 text-sm text-muted-foreground" style={{ ["--d" as string]: "350ms" }}>Acesse sua conta para continuar</p>
           <div className="reveal" style={{ ["--d" as string]: "450ms" }}><LoginForm /></div>

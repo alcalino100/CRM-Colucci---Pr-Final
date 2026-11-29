@@ -281,8 +281,8 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes letter-in {
-  from { opacity: 0; transform: translateY(0.4em); filter: blur(3px); }
-  to { opacity: 1; transform: none; filter: blur(0); }
+  from { opacity: 0; transform: translateY(0.4em); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes draw {
   from { stroke-dashoffset: var(--len, 1); }
@@ -297,3 +297,8 @@
 .letra { display: inline-block; animation: letter-in 520ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
 .traco { stroke-dasharray: var(--len, 1); animation: draw 1400ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
 .surgir { animation: fade-in 700ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+
+/* Modo leve: aparelhos com pouca memória/CPU (detectado antes da hidratação) trocam letras e traços por um fade simples. */
+.lite .letra { animation: fade-in 240ms var(--ease-out) both; animation-delay: 0ms; }
+.lite .traco { animation: fade-in 500ms var(--ease-out) both; animation-delay: var(--d, 0ms); stroke-dasharray: none; }
+.lite .reveal, .lite .page-enter { animation-duration: 200ms; }
