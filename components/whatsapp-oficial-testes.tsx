@@ -41,7 +41,7 @@ export function WhatsappOficialTestes({ canais }: { canais: Canal[] }) {
         if (entregue) return setEntrega({ estado: "ok", texto: "Entregue ao celular ✓✓. Se não apareceu para você, confira se não caiu em “Mensagens de empresas” ou em outro WhatsApp." })
       } catch { /* tenta de novo */ }
     }
-    setEntrega({ estado: "sem_retorno", texto: "Nenhum status de entrega chegou em 45 s. Com o app da Meta em modo de desenvolvimento a Meta só envia webhooks de teste, então os status reais não chegam; publique o app (modo Live) ou confira a entrega no celular." })
+    setEntrega({ estado: "sem_retorno", texto: "Nenhum status de entrega chegou em 45 s. Com o app da Meta em modo de desenvolvimento a Meta só envia webhooks de teste, então os status reais não chegam; publique o app (modo Live) ou confira a entrega no celular. Veja também a aba Números: ela mostra se o envio está liberado, bloqueado ou sem forma de pagamento (causas comuns de “aceita mas não entrega”)." })
   }
 
   async function rodar(acao: "config" | "webhook" | "receber" | "enviar" | "modelos", titulo: string, extra: Record<string, unknown> = {}) {

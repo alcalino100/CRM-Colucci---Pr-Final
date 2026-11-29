@@ -2,7 +2,7 @@ import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirGestor, negarAcesso } from "@/lib/auth/sessao"
-import { enviarModeloOficial, enviarTextoOficial, listarModelos, statusDoNumero } from "@/lib/whatsapp-oficial/client"
+import { enviarModeloOficial, enviarTextoOficial, listarModelos, saudeDoEnvio, situacaoDaConta, statusDoNumero } from "@/lib/whatsapp-oficial/client"
 import { instanceDoCanal, segredoApp, statusConfiguracao, tokenVerificacao } from "@/lib/whatsapp-oficial/config"
 import { explicarNomeExibicao, explicarStatusNumero, LIMITE_LEGIVEL } from "@/lib/whatsapp-oficial/status-texto"
 import { registrarEnvioOficial } from "@/lib/whatsapp-oficial/envio"
@@ -50,6 +50,15 @@ export async function POST(request: Request) {
       passo(`Token x número "${cn.nome}"`, true, `${r.numero ?? ""} · ${r.nomeVerificado ?? ""}`)
       const nome = explicarNomeExibicao(r.statusNome, r.novoNome, r.statusNovoNome)
       passo(`Nome de exibição de "${cn.nome}"`, nome.gravidade === "ok", `${nome.titulo}. ${nome.ajuda}`)
+      const saude = await saudeDoEnvio(cn.phone_number_id)
+      if (saude.ok) {
+        const pode = saude.pode === "AVAILABLE"
+        passo(`Pode enviar ("${cn.nome}")`, pode, pode ? "A Meta informa que o número está liberado para enviar." : `${saude.pode ?? "indefinido"}${saude.problemas.length ? ": " + saude.problemas.map((p) => `${p.descricao}${p.solucao ? ` (${p.solucao})` : ""}`).join(" | ") : ""}`)
+      }
+      if (cn.waba_id) {
+        const conta = await situacaoDaConta(cn.waba_id)
+        if (conta.ok && conta.pagamento !== null) passo(`Forma de pagamento da conta`, conta.pagamento, conta.pagamento ? "cadastrada" : "NÃO encontrada: sem ela a Meta aceita o envio mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.")
+      }
       const st = explicarStatusNumero(r.statusNumero)
       passo(`Status do número "${cn.nome}"`, st.gravidade === "ok", `${st.titulo} · qualidade ${r.qualidade ?? "?"}${r.limite ? ` · limite ${LIMITE_LEGIVEL[r.limite] ?? r.limite}` : ""}${r.modoConta ? ` · modo ${r.modoConta}` : ""}`)
     }
