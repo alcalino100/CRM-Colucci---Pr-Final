@@ -1,30 +1,24 @@
-import { Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { TextoAnimado } from "@/components/ui/motion"
 
-// Cabeçalho de página: pill hairline + título display + subtítulo.
+// Cabeçalho de página: título (entra letra a letra uma vez) e subtítulo. O contexto vem do título e do menu, sem etiqueta decorativa.
 export function PageHeading({
   title,
   subtitle,
-  badge,
   className,
 }: {
   title: React.ReactNode
   subtitle?: React.ReactNode
+  /** Mantido por compatibilidade com as páginas; não é mais exibido. */
   badge?: string
   className?: string
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      {badge && (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          <Sparkles className="size-3.5" />
-          {badge}
-        </span>
-      )}
-      <h1 className={cn("font-display text-3xl font-extrabold tracking-tight sm:text-4xl", badge && "mt-2.5")}>
-        <span className="text-foreground">{title}</span>
+      <h1 className="font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-foreground sm:text-[32px]">
+        {typeof title === "string" ? <TextoAnimado texto={title} /> : title}
       </h1>
-      {subtitle && <p className="mt-1 max-w-xl text-sm text-muted-foreground text-pretty">{subtitle}</p>}
+      {subtitle && <p className="reveal mt-1 max-w-xl text-sm text-muted-foreground text-pretty" style={{ ["--d" as string]: "280ms" }}>{subtitle}</p>}
     </div>
   )
 }

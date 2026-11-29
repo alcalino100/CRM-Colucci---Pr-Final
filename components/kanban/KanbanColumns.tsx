@@ -71,10 +71,10 @@ export function KanbanColumns({
                 type="button"
                 onClick={() => setActiveMobileStatus(status)}
                 className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition select-none btn-touch-target",
+                  "flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors duration-150 select-none btn-touch-target",
                   isActive
-                    ? "border-primary bg-primary/10 text-primary shadow-sm"
-                    : "border-border bg-card/60 text-muted-foreground hover:bg-muted"
+                    ? "border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.05)]"
+                    : "border-transparent text-muted-foreground hover:bg-muted"
                 )}
               >
                 <span
@@ -85,10 +85,8 @@ export function KanbanColumns({
                 <span className="truncate">{STATUS_LABEL[status]}</span>
                 <span
                   className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums font-bold",
-                    isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
+                    "text-[11px] tabular-nums",
+                    isActive ? "text-foreground" : "text-muted-foreground"
                   )}
                 >
                   {count}
@@ -102,10 +100,6 @@ export function KanbanColumns({
         <div className="flex flex-col rounded-xl border border-border bg-card/40 overflow-hidden shadow-sm">
           <div
             className="flex items-center justify-between border-b border-border bg-card px-3 py-2.5"
-            style={{
-              borderTopColor: STATUS_ACCENT[currentMobileStatus],
-              borderTopWidth: 3,
-            }}
           >
             <div className="flex items-center gap-2">
               <span
@@ -157,21 +151,16 @@ export function KanbanColumns({
         <DragDropContext onDragEnd={onDragEnd}>
           <div className="kanban-scroll w-full flex-1 overflow-x-auto overflow-y-hidden pb-3">
             <div className={`flex w-max flex-nowrap gap-4 ${heightClass}`}>
-              {statuses.map((status) => {
+              {statuses.map((status, idx) => {
                 const col = byStatus(status)
                 return (
                   <Droppable droppableId={status} key={status}>
                     {(provided, snapshot) => (
-                      <div className="flex w-72 flex-shrink-0 flex-col">
+                      <div className="reveal flex w-72 flex-shrink-0 flex-col" style={{ ["--d" as string]: `${Math.min(idx, 5) * 50}ms` }}>
                         <div
-                          className="mb-2 flex shrink-0 items-center justify-between rounded-t-xl border border-b-0 border-border bg-card px-3 py-2.5 shadow-sm"
-                          style={{
-                            borderTopColor: STATUS_ACCENT[status],
-                            borderTopWidth: 3,
-                            boxShadow: `0 6px 18px -8px ${STATUS_ACCENT[status]}66`,
-                          }}
+                          className="mb-2 flex h-10 shrink-0 items-center justify-between rounded-t-xl border border-b-0 border-border bg-card px-3"
                         >
-                          <span className="flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.08em]">
+                          <span className="flex items-center gap-2 text-sm font-medium">
                             <span
                               className="size-2 rounded-full"
                               style={{ backgroundColor: STATUS_ACCENT[status] }}
@@ -179,7 +168,7 @@ export function KanbanColumns({
                             />
                             {STATUS_LABEL[status]}
                           </span>
-                          <span className="flex min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                          <span className="text-xs tabular-nums text-muted-foreground">
                             {col.length}
                           </span>
                         </div>

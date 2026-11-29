@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
-import { Users, CalendarCheck, TrendingUp, CircleDollarSign, Target } from "lucide-react"
 
 const DashboardFunilCharts = dynamic(
   () => import("@/components/dashboard/DashboardFunilCharts").then((m) => m.DashboardFunilCharts),
@@ -33,8 +32,9 @@ import { usePresenca } from "@/lib/presence"
 import { OnlineDot } from "@/components/online-dot"
 import { Card, CardContent, CardHeader, CardTitle, Badge, Skeleton } from "@/components/ui/primitives"
 import { PageHeading } from "@/components/ui/page-heading"
+import { Contagem, cascata } from "@/components/ui/motion"
 import { KanbanBoard } from "@/components/kanban-board"
-import { brl, fmtDate, fmtDuracao, STATUS_ACCENT, STATUS_LABEL, STATUS_VARIANT } from "@/lib/labels"
+import { brl, fmtDate, fmtDuracao, STATUS_LABEL, STATUS_VARIANT } from "@/lib/labels"
 import { ORIGENS, type LeadStatus, type Origem } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
@@ -277,11 +277,11 @@ export default function DashboardGestaoPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <PageHeading title="Dashboard de Gestão" subtitle="Visão geral da equipe, funil e propostas." badge="Visão gerencial" />
+      <PageHeading title="Dashboard de Gestão" subtitle="Visão geral da equipe, funil e propostas" />
 
       {/* Filtro de período */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-muted-foreground">Período:</span>
+        <span className="text-sm text-muted-foreground">Período</span>
         {PERIODOS.map((p) => (
           <button key={p.key} onClick={() => setPeriodo(p.key)} className={tab(periodo === p.key)}>
             {p.label}
@@ -290,34 +290,34 @@ export default function DashboardGestaoPage() {
       </div>
 
       {/* KPIs */}
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">01 · Hoje</p>
+      <h2 className="text-sm font-medium text-muted-foreground">Hoje</h2>
       <div className="-mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi icon={Users} label="Leads ativos" value={String(kpis.ativos)} />
-        <Kpi icon={CalendarCheck} label="Visitas esta semana" value={String(kpis.visitasSemana)} />
-        <Kpi icon={TrendingUp} label="Valor em propostas" value={brl(kpis.valorPropostas)} />
-        <Kpi icon={CircleDollarSign} label="Valor total fechado" value={brl(kpis.valorFechado)} accent />
+        <Kpi i={0} label="Leads ativos" valor={kpis.ativos} />
+        <Kpi i={1} label="Visitas esta semana" valor={kpis.visitasSemana} />
+        <Kpi i={2} label="Valor em propostas" valor={kpis.valorPropostas} formato={brl} />
+        <Kpi i={3} label="Valor total fechado" valor={kpis.valorFechado} formato={brl} accent />
       </div>
 
       {/* Charts */}
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">02 · Funil e origem</p>
+      <h2 className="text-sm font-medium text-muted-foreground">Funil e origem</h2>
       <DashboardFunilCharts leadsPorCorretor={leadsPorCorretor} origemData={origemData} />
 
       {/* Item 3 — Pipeline + Item 5 — Funil */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2"><Target className="size-4 text-primary" /> Previsão de vendas</CardTitle>
+            <CardTitle>Previsão de vendas</CardTitle>
             <p className="text-xs text-muted-foreground">Valor ponderado pela probabilidade de cada etapa</p>
           </CardHeader>
           <CardContent className="pt-3">
             <div className="mb-4 grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-muted/60 p-3">
                 <p className="text-xs text-muted-foreground">Previsão (ponderada)</p>
-                <p className="font-display text-xl font-bold text-primary tabular-nums">{brl(pipeline.previsao)}</p>
+                <p className="font-display text-xl font-medium tabular-nums">{brl(pipeline.previsao)}</p>
               </div>
               <div className="rounded-xl bg-muted/60 p-3">
                 <p className="text-xs text-muted-foreground">Total no pipeline</p>
-                <p className="font-display text-xl font-bold tabular-nums">{brl(pipeline.totalValor)}</p>
+                <p className="font-display text-xl font-medium tabular-nums">{brl(pipeline.totalValor)}</p>
               </div>
             </div>
             {pipeline.porEtapa.length === 0 ? (
@@ -328,10 +328,10 @@ export default function DashboardGestaoPage() {
                   <div key={r.status} className="flex items-center gap-3">
                     <Badge variant={STATUS_VARIANT[r.status]} className="w-36 shrink-0 justify-start">{STATUS_LABEL[r.status]}</Badge>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${r.prob}%` }} />
+                      <div className="h-full rounded-full bg-foreground/35" style={{ width: `${r.prob}%` }} />
                     </div>
                     <span className="w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                      <span className="font-semibold text-foreground">{brl(r.ponderado)}</span> <span className="text-[10px]">({r.prob}%)</span>
+                      <span className="font-medium text-foreground">{brl(r.ponderado)}</span> <span className="text-[10px]">({r.prob}%)</span>
                     </span>
                   </div>
                 ))}
@@ -352,12 +352,12 @@ export default function DashboardGestaoPage() {
                     <span className="w-40 shrink-0 truncate text-sm font-medium text-foreground">{STATUS_LABEL[f.status]}</span>
                     <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${Math.max(3, f.pct)}%`, backgroundColor: STATUS_ACCENT[f.status] }}
+                        className="h-full rounded-full"
+                        style={{ width: `${Math.max(3, f.pct)}%`, backgroundColor: f.status === "fechado" ? "var(--primary)" : "rgb(28 25 23 / 0.3)" }}
                       />
                     </div>
                     <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                      <span className="font-semibold text-foreground">{f.count}</span> · {f.pct}%
+                      <span className="font-medium text-foreground">{f.count}</span> · {f.pct}%
                     </span>
                   </div>
                 ))}
@@ -379,7 +379,7 @@ export default function DashboardGestaoPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <thead className="border-b border-border text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-2 py-2 font-medium">Corretor</th>
                       <th className="px-2 py-2 font-medium">Status</th>
@@ -399,7 +399,7 @@ export default function DashboardGestaoPage() {
                         <td className="px-2 py-2.5 text-right tabular-nums">{p.total}</td>
                         <td className="px-2 py-2.5 text-right tabular-nums text-emerald-600">{p.fechados}</td>
                         <td className="px-2 py-2.5 text-right tabular-nums">{p.conversao}%</td>
-                        <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-primary">{brl(p.valor)}</td>
+                        <td className="px-2 py-2.5 text-right font-medium tabular-nums">{brl(p.valor)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -414,8 +414,8 @@ export default function DashboardGestaoPage() {
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">03 · Pipeline</p>
-            <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Kanban Geral</h2>
+            <h2 className="font-display text-xl font-medium tracking-[-0.01em]">Kanban geral</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">Pipeline completo da equipe</p>
           </div>
         </div>
         <Suspense fallback={<div className="h-[520px] rounded-xl border border-dashed border-border bg-card/40" />}>
@@ -435,7 +435,7 @@ export default function DashboardGestaoPage() {
         <CardContent className="pt-4">
           <div className="mb-3 rounded-lg bg-muted px-4 py-2 text-sm">
             {subAba === "andamento" ? "Total em andamento: " : "Total fechado: "}
-            <span className="font-display font-bold text-primary">{brl(totalAba)}</span>
+            <span className="font-display font-medium tabular-nums">{brl(totalAba)}</span>
           </div>
           {listaProp.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma proposta registrada</p>
@@ -449,7 +449,7 @@ export default function DashboardGestaoPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <Badge variant={l.status === "fechado" ? "green" : "accent"}>{l.status === "fechado" ? "Fechado" : "Negociando"}</Badge>
-                    <span className="font-display font-bold text-primary">{brl(l.valorNegociacao)}</span>
+                    <span className="font-display font-medium tabular-nums">{brl(l.valorNegociacao)}</span>
                   </div>
                 </div>
               ))}
@@ -461,23 +461,17 @@ export default function DashboardGestaoPage() {
   )
 }
 
-function Kpi({ icon: Icon, label, value, accent }: { icon: any; label: string; value: string; accent?: boolean }) {
+function Kpi({ label, valor, formato, accent, i }: { label: string; valor: number; formato?: (n: number) => string; accent?: boolean; i: number }) {
   return (
-    <div className="group rounded-xl border border-border bg-card p-5 transition-colors duration-150 hover:border-foreground/30">
-      <div className="flex items-start justify-between gap-3">
-        <p className="font-display text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">{value}</p>
-        <div className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted",
-          accent ? "text-foreground" : "text-muted-foreground",
-        )}>
-          <Icon className="size-5" />
-        </div>
-      </div>
-      <p className="mt-2 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+    <div className="reveal rounded-xl border border-border bg-card p-5" style={cascata(i + 2)}>
+      <p className="truncate text-sm text-muted-foreground">{label}</p>
+      <p className={cn("mt-2 font-display text-[32px] font-medium leading-none tracking-[-0.02em]", accent && "text-primary")}>
+        <Contagem valor={valor} formato={formato} />
+      </p>
     </div>
   )
 }
 
 function tab(active: boolean) {
-  return `rounded-lg px-3 py-1.5 text-sm font-medium transition ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`
+  return `rounded-lg border px-3 py-1.5 text-sm transition-colors duration-150 ${active ? "border-border bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.05)]" : "border-transparent text-muted-foreground hover:text-foreground"}`
 }

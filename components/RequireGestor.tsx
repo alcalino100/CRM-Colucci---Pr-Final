@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { isGestorNivel } from "@/lib/roles"
+import { BootLoader } from "@/components/boot-loader"
 
 // Trava de papel para páginas Server Component (sem hooks de auth no servidor).
 export function RequireGestor({ children }: { children: React.ReactNode }) {
@@ -12,7 +13,7 @@ export function RequireGestor({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && user && !isGestorNivel(user.role)) router.replace("/painel-corretor")
   }, [loading, user, router])
-  if (loading || !user) return <div className="py-16 text-center text-muted-foreground">Carregando...</div>
+  if (loading || !user) return <BootLoader />
   if (!isGestorNivel(user.role)) return null
   return <>{children}</>
 }

@@ -1,6 +1,7 @@
 "use client"
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { buscarJson, limparPrecarga } from "@/lib/precarga"
 
 export const brl = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }))
 export const inteiro = (n: number | null | undefined) => (n == null ? "—" : Math.round(n).toLocaleString("pt-BR"))
@@ -9,6 +10,8 @@ export const dataBR = (iso: string) => iso.split("-").reverse().join("/")
 export const nomeMes = (mes: string) => new Date(`${mes}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
 
 export async function api(url: string, metodo = "GET", corpo?: unknown): Promise<{ ok: boolean; erro?: string; [k: string]: any }> {
+  if (metodo === "GET") return buscarJson(url, url.includes("/api/instagram/posts") ? 120_000 : 20_000)
+  limparPrecarga()
   try {
     const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) })
     return await r.json()

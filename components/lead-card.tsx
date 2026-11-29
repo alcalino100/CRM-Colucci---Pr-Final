@@ -98,25 +98,22 @@ export function LeadCard({
 
   return (
     <div className={cn(
-      "group relative rounded-xl border p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md",
+      "group relative rounded-xl border p-3 transition-colors duration-150",
       isReativado
-        ? "border-2 border-amber-500 bg-card ring-2 ring-amber-400/40 shadow-md shadow-amber-500/10 dark:border-amber-400 dark:bg-card dark:ring-amber-400/30"
+        ? "border-amber-500/60 bg-card dark:border-amber-400/60"
         : overdue
         ? "border-destructive/50 bg-card ring-1 ring-destructive/20"
-        : "border-border bg-card hover:border-primary/30",
+        : "border-border bg-card hover:border-foreground/25",
       lead.gestorResponsavel && !isReativado && "ring-1 ring-violet-400/40",
     )}>
-      {isReativado && (
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1.5 rounded-t-xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 shadow-sm" />
-      )}
       {overdue && <div className="mb-2 flex items-center gap-1.5 rounded-lg bg-destructive/10 px-2 py-1.5 text-xs font-semibold text-destructive"><AlertTriangle className="size-3.5" /> Follow-up pendente</div>}
       {isReativado && (
-        <div className="mb-2.5 flex items-center justify-between gap-1.5 rounded-lg border border-amber-500/60 bg-amber-500/15 px-2.5 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 shadow-sm">
+        <div className="mb-2.5 flex items-center justify-between gap-1.5 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
           <span className="flex items-center gap-1.5">
             <ArchiveRestore className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>REATIVADO • {fmtDate(lead.reativadoEm || "")}</span>
+            <span>Reativado em {fmtDate(lead.reativadoEm || "")}</span>
           </span>
-          <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:text-amber-300 uppercase tracking-wide">
+          <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
             {lead.reativacoesCount && lead.reativacoesCount > 1 ? `${lead.reativacoesCount}ª vez` : "Retomar contato"}
           </span>
         </div>
@@ -310,7 +307,7 @@ export function LeadCard({
         </Badge>
       </div>
       {lead.valorNegociacao != null && (
-        <p className="mt-2.5 font-display text-base font-bold text-primary">{brl(lead.valorNegociacao)}</p>
+        <p className="mt-2.5 font-display text-base font-medium tabular-nums">{brl(lead.valorNegociacao)}</p>
       )}
       <div className="mt-2.5 flex items-center gap-1 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
         <Clock className="size-3" />

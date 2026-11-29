@@ -8,7 +8,6 @@ import {
   Copy,
   ExternalLink,
   Loader2,
-  MessageCircle,
   QrCode,
   RefreshCw,
   Search,
@@ -110,15 +109,11 @@ export function WhatsAppStatusIndicator() {
                 titulo: "Meu WhatsApp",
               })
             }
-            className="flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive transition hover:bg-destructive/20"
+            className="flex h-8 items-center gap-2 rounded-lg border border-destructive/30 bg-card px-3 text-xs font-medium text-destructive transition-colors hover:bg-destructive/5"
             title="Seu WhatsApp está desconectado! Clique para reconectar."
           >
-            <span className="relative flex size-2 shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-destructive" />
-            </span>
-            <MessageCircle className="size-3.5" />
-            <span className="hidden sm:inline">WhatsApp Offline</span>
+            <span className="size-2 shrink-0 rounded-full bg-destructive" />
+            <span className="hidden sm:inline">WhatsApp offline</span>
           </button>
         </>
       )
@@ -126,12 +121,11 @@ export function WhatsAppStatusIndicator() {
 
     return (
       <div
-        className="flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+        className="flex h-8 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground"
         title="Seu WhatsApp está conectado e pronto para receber leads."
       >
         <span className="size-2 rounded-full bg-emerald-500" />
-        <MessageCircle className="size-3.5" />
-        <span className="hidden sm:inline">WhatsApp Conectado</span>
+        <span className="hidden sm:inline">WhatsApp conectado</span>
       </div>
     )
   }
@@ -142,10 +136,10 @@ export function WhatsAppStatusIndicator() {
       <button
         onClick={openMonitorModal}
         className={cn(
-          "flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition shadow-xs",
+          "flex h-8 items-center gap-2 rounded-lg border bg-card px-3 text-xs font-medium transition-colors",
           offlineCount > 0
-            ? "border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20"
-            : "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400",
+            ? "border-destructive/40 text-destructive hover:bg-destructive/5"
+            : "border-border text-foreground hover:bg-muted",
         )}
         title={
           offlineCount > 0
@@ -155,21 +149,14 @@ export function WhatsAppStatusIndicator() {
       >
         {offlineCount > 0 ? (
           <>
-            <span className="relative flex size-2.5 shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-80" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-destructive" />
-            </span>
-            <MessageCircle className="size-3.5" />
-            <span>
-              {offlineCount} {offlineCount === 1 ? "Offline" : "Offline"}
-            </span>
+            <span className="size-2 shrink-0 rounded-full bg-destructive" />
+            <span>{offlineCount} offline</span>
           </>
         ) : (
           <>
             <span className="size-2 rounded-full bg-emerald-500" />
-            <MessageCircle className="size-3.5" />
-            <span className="hidden sm:inline">WhatsApps OK</span>
-            <span className="opacity-70">({totalCount})</span>
+            <span className="hidden sm:inline">WhatsApps conectados</span>
+            <span className="tabular-nums text-muted-foreground">{totalCount}</span>
           </>
         )}
       </button>

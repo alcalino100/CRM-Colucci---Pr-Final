@@ -1,7 +1,8 @@
 import { BRAND_DEFAULTS, type BrandSettings } from "@/lib/master";
 import { SUPABASE_URL } from "@/lib/supabase/config";
 
-// Marca no SERVIDOR (sem flash): lida por request (no-store) e embutida no HTML.
+// Marca no SERVIDOR (sem flash): guardada por 60 s no cache de dados do Next e embutida no HTML.
+// Assim a página de login e o layout não esperam o banco a cada abertura (a alteração da marca aparece em até 1 minuto).
 // Fallback = identidade Colucci (produção atual sem linha personalizada).
 export async function fetchBrandServer(): Promise<BrandSettings> {
   try {
@@ -10,7 +11,7 @@ export async function fetchBrandServer(): Promise<BrandSettings> {
     if (!base || !secret) return BRAND_DEFAULTS;
     const res = await fetch(`${base.replace(/\/+$/, "")}/rest/v1/workspace_settings?id=eq.main&select=*`, {
       headers: { apikey: secret, Authorization: `Bearer ${secret}` },
-      cache: "no-store",
+      next: { revalidate: 60 },
     });
     if (!res.ok) return BRAND_DEFAULTS;
     const rows = (await res.json()) as Record<string, unknown>[];

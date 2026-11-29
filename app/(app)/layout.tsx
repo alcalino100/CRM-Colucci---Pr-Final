@@ -20,6 +20,9 @@ import { NotificationBell } from "@/components/notification-bell"
 import { CrmTicker } from "@/components/crm-ticker"
 import { DailySummary } from "@/components/daily-summary"
 import { SaleCelebrationProvider } from "@/components/sale-celebration"
+import { BootLoader } from "@/components/boot-loader"
+import { LogoMarca } from "@/components/logo-marca"
+import { agendarPrecarga, cancelarPrecarga } from "@/lib/precarga"
 import { WhatsAppStatusProvider } from "@/lib/whatsapp-status-context"
 import { WhatsAppEmergencyBanner } from "@/components/whatsapp/WhatsAppEmergencyBanner"
 import { WhatsAppStatusIndicator } from "@/components/whatsapp/WhatsAppStatusIndicator"
@@ -159,7 +162,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [pathname])
 
   if (loading || !user) {
-    return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>
+    return <BootLoader />
   }
 
   const nivel = nivelRole(user.role)
@@ -199,9 +202,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         ? `${item.href}${gestorQuery}` : item.href
       return (
         <Link key={item.href} href={href}
-          className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
-            active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-white")}>
-          <item.icon className="size-4.5" />
+          onMouseEnter={() => agendarPrecarga(item.href)} onFocus={() => agendarPrecarga(item.href)} onMouseLeave={cancelarPrecarga}
+          aria-current={active ? "page" : undefined}
+          className={cn("relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150",
+            active
+              ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground before:absolute before:left-1 before:top-1/2 before:-translate-y-1/2 before:border-x-[4px] before:border-b-[7px] before:border-x-transparent before:border-b-primary"
+              : "text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground")}>
+          <item.icon className="size-4 shrink-0" strokeWidth={1.5} />
           {item.label}
         </Link>
       )
@@ -212,51 +219,50 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <div className="flex items-center px-5 py-5">
         {brand?.logo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={brand.logo_url} alt={brand.brand_name} className="h-10 w-auto rounded-lg bg-white px-3 py-2 shadow-sm" />
+          <LogoMarca src={brand.logo_url} alt={brand.brand_name} prioridade largura={160} altura={64} className="h-10 w-auto rounded-lg bg-white px-3 py-2 shadow-sm" />
         ) : (
           <ColucciLogo />
         )}
       </div>
-      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
+      <nav className="flex flex-1 flex-col overflow-y-auto px-3">
         {items.length > 0 && (
           <div>
-            <button onClick={()=>setSecVendas(v=>!v)} className="flex w-full items-center justify-between px-3 pt-2 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/60 hover:text-sidebar-foreground">
+            <button onClick={()=>setSecVendas(v=>!v)} className="flex w-full items-center justify-between px-3 pt-2 text-xs font-medium text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground">
               <span>Vendas</span><ChevronDown className={`size-3.5 transition ${secVendas ? "rotate-0" : "-rotate-90"}`} />
             </button>
-            {secVendas && <div className="mt-1 flex flex-col gap-1">{renderItems(items)}</div>}
+            {secVendas && <div className="mt-2 flex flex-col gap-0.5">{renderItems(items)}</div>}
           </div>
         )}
         {itemsLocacao.length > 0 && (
           <div>
-            <button onClick={()=>setSecLocacao(v=>!v)} className="flex w-full items-center justify-between px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/60 hover:text-sidebar-foreground">
+            <button onClick={()=>setSecLocacao(v=>!v)} className="flex w-full items-center justify-between px-3 pt-6 text-xs font-medium text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground">
               <span>Locação</span><ChevronDown className={`size-3.5 transition ${secLocacao ? "rotate-0" : "-rotate-90"}`} />
             </button>
-            {secLocacao && <div className="mt-1 flex flex-col gap-1">{renderItems(itemsLocacao)}</div>}
+            {secLocacao && <div className="mt-2 flex flex-col gap-0.5">{renderItems(itemsLocacao)}</div>}
           </div>
         )}
         {itemsAutomacoes.length > 0 && (
           <div>
-            <button onClick={()=>setSecAutomacoes(v=>!v)} className="flex w-full items-center justify-between px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/60 hover:text-sidebar-foreground">
+            <button onClick={()=>setSecAutomacoes(v=>!v)} className="flex w-full items-center justify-between px-3 pt-6 text-xs font-medium text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground">
               <span>Automações</span><ChevronDown className={`size-3.5 transition ${secAutomacoes ? "rotate-0" : "-rotate-90"}`} />
             </button>
-            {secAutomacoes && <div className="mt-1 flex flex-col gap-1">{renderItems(itemsAutomacoes)}</div>}
+            {secAutomacoes && <div className="mt-2 flex flex-col gap-0.5">{renderItems(itemsAutomacoes)}</div>}
           </div>
         )}
         {itemsIA.length > 0 && (
           <div>
-            <button onClick={()=>setSecIA(v=>!v)} className="flex w-full items-center justify-between px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/60 hover:text-sidebar-foreground">
+            <button onClick={()=>setSecIA(v=>!v)} className="flex w-full items-center justify-between px-3 pt-6 text-xs font-medium text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground">
               <span>IA Conversacional</span><ChevronDown className={`size-3.5 transition ${secIA ? "rotate-0" : "-rotate-90"}`} />
             </button>
-            {secIA && <div className="mt-1 flex flex-col gap-1">{renderItems(itemsIA)}</div>}
+            {secIA && <div className="mt-2 flex flex-col gap-0.5">{renderItems(itemsIA)}</div>}
           </div>
         )}
         {items2.length > 0 && (
           <div>
-            <button onClick={()=>setSecAdmin(v=>!v)} className="flex w-full items-center justify-between px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/60 hover:text-sidebar-foreground">
+            <button onClick={()=>setSecAdmin(v=>!v)} className="flex w-full items-center justify-between px-3 pt-6 text-xs font-medium text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground">
               <span>Administração</span><ChevronDown className={`size-3.5 transition ${secAdmin ? "rotate-0" : "-rotate-90"}`} />
             </button>
-            {secAdmin && <div className="mt-1 flex flex-col gap-1">{renderItems(items2)}</div>}
+            {secAdmin && <div className="mt-2 flex flex-col gap-0.5">{renderItems(items2)}</div>}
           </div>
         )}
       </nav>
@@ -266,7 +272,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <EmergencyPauseButton compact />
           </div>
         )}
-        <span className="px-3 text-xs uppercase tracking-wide text-sidebar-foreground/70">
+        <span className="px-3 text-xs text-sidebar-foreground/70">
           {ROLE_LABEL[user.role] ?? "Corretor"}
         </span>
       </div>
