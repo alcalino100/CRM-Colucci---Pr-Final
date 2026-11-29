@@ -157,3 +157,40 @@ export async function statusDoNumero(phoneNumberId: string): Promise<Resultado<S
     return { ok: false, erro: e instanceof Error ? e.message : "falha de rede" }
   }
 }
+
+export type ProblemaEnvio = { entidade: string; codigo: number | null; descricao: string; solucao: string | null }
+export type SaudeEnvio = { pode: "AVAILABLE" | "LIMITED" | "BLOCKED" | string | null; problemas: ProblemaEnvio[] }
+
+/** "Saúde" de envio do número segundo a Meta: diz se pode enviar e, quando não pode, o motivo (pagamento, nome, verificação...). */
+export async function saudeDoEnvio(phoneNumberId: string): Promise<Resultado<SaudeEnvio>> {
+  if (!tokenCloud()) return { ok: false, erro: "WHATSAPP_CLOUD_TOKEN não configurado no servidor." }
+  try {
+    const r = await graph(`/${encodeURIComponent(phoneNumberId)}?fields=health_status`)
+    if (!r.ok) return { ok: false, erro: erroGraph(r.json, r.status), status: r.status }
+    const h = r.json?.health_status
+    const problemas: ProblemaEnvio[] = []
+    for (const e of h?.entities ?? []) {
+      for (const er of e.errors ?? []) {
+        problemas.push({ entidade: String(e.entity_type ?? ""), codigo: er.error_code ?? null, descricao: String(er.error_description ?? ""), solucao: er.possible_solution ?? null })
+      }
+    }
+    return { ok: true, pode: h?.can_send_message ?? null, problemas }
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "falha de rede" }
+  }
+}
+
+export type SituacaoConta = { pagamento: boolean | null; verificacaoEmpresa: string | null; revisaoConta: string | null }
+
+/** Situação da conta WhatsApp Business: forma de pagamento, verificação da empresa e revisão da conta. */
+export async function situacaoDaConta(wabaId: string): Promise<Resultado<SituacaoConta>> {
+  if (!tokenCloud()) return { ok: false, erro: "WHATSAPP_CLOUD_TOKEN não configurado no servidor." }
+  try {
+    const r = await graph(`/${encodeURIComponent(wabaId)}?fields=primary_funding_id,business_verification_status,account_review_status`)
+    if (!r.ok) return { ok: false, erro: erroGraph(r.json, r.status), status: r.status }
+    const j = r.json ?? {}
+    return { ok: true, pagamento: "primary_funding_id" in j ? !!j.primary_funding_id : null, verificacaoEmpresa: j.business_verification_status ?? null, revisaoConta: j.account_review_status ?? null }
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "falha de rede" }
+  }
+}

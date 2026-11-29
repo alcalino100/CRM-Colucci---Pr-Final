@@ -6,7 +6,7 @@ import { Badge, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Label, 
 import { explicarNomeExibicao, explicarStatusNumero, LIMITE_LEGIVEL } from "@/lib/whatsapp-oficial/status-texto"
 import { chamar, type Canal, type DadosOficial } from "./use-oficial"
 
-type Vivo = { statusNome: string | null; novoNome: string | null; statusNovoNome: string | null; statusNumero: string | null; qualidade: string | null; limite: string | null; modoConta: string | null }
+type Vivo = { saude?: { pode: string | null; problemas: { entidade: string; codigo: number | null; descricao: string; solucao: string | null }[] } | null; conta?: { pagamento: boolean | null; verificacaoEmpresa: string | null; revisaoConta: string | null } | null; statusNome: string | null; novoNome: string | null; statusNovoNome: string | null; statusNumero: string | null; qualidade: string | null; limite: string | null; modoConta: string | null }
 const COR_G: Record<string, string> = { ok: "green", atencao: "amber", erro: "red" }
 
 /** Estado do número consultado ao vivo na Meta: nome de exibição, status, qualidade e limite diário. */
@@ -26,7 +26,14 @@ function StatusVivo({ canalId }: { canalId: string }) {
         {v.limite && <Badge variant="gray">Limite: {LIMITE_LEGIVEL[v.limite] ?? v.limite}</Badge>}
         {v.modoConta && <Badge variant="gray">Modo {v.modoConta}</Badge>}
       </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {v.saude?.pode && <Badge variant={v.saude.pode === "AVAILABLE" ? "green" : v.saude.pode === "LIMITED" ? "amber" : "red"}>Envio: {v.saude.pode === "AVAILABLE" ? "liberado" : v.saude.pode === "LIMITED" ? "limitado" : v.saude.pode === "BLOCKED" ? "bloqueado" : v.saude.pode}</Badge>}
+        {v.conta && v.conta.pagamento !== null && <Badge variant={v.conta.pagamento ? "green" : "red"}>Pagamento: {v.conta.pagamento ? "cadastrado" : "não cadastrado"}</Badge>}
+        {v.conta?.verificacaoEmpresa && <Badge variant={v.conta.verificacaoEmpresa === "verified" ? "green" : "gray"}>Empresa: {v.conta.verificacaoEmpresa === "verified" ? "verificada" : v.conta.verificacaoEmpresa.replace(/_/g, " ")}</Badge>}
+      </div>
       {nome.gravidade !== "ok" && <p className="text-xs text-muted-foreground">{nome.ajuda}</p>}
+      {v.conta?.pagamento === false && <p className="text-xs text-red-700">Sem forma de pagamento a Meta aceita o envio, mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.</p>}
+      {(v.saude?.problemas ?? []).map((p, i) => <p key={i} className="text-xs text-red-700">{p.descricao}{p.solucao ? ` — ${p.solucao}` : ""}</p>)}
     </div>
   )
 }
