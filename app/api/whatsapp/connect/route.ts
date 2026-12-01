@@ -3,9 +3,11 @@ import { evolutionConfig, wsupabase } from "@/lib/whatsapp/server"
 import { logger } from "@/lib/logger"
 import { definirWebhook } from "@/lib/whatsapp/webhook-config"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
+import { estadoDaEvolution, extrairPairingCode, extrairQr, qrObsoleto } from "@/lib/whatsapp/qr"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+export const maxDuration = 60
 
 // fetch com timeout para não travar quando o servidor Evolution está inacessível
 async function fetchWithTimeout(url: string, init: RequestInit, ms = 12000) {
@@ -16,14 +18,6 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms = 12000) {
   } finally {
     clearTimeout(timer)
   }
-}
-
-// Extrai o QR em base64 de formatos variados retornados pela Evolution
-function extractQr(payload: any): string | null {
-  if (!payload) return null
-  const raw = payload.base64 ?? payload.code ?? payload.qrcode?.base64 ?? payload.qrcode?.code ?? null
-  if (!raw || typeof raw !== "string") return null
-  return raw.startsWith("data:image") ? raw : `data:image/png;base64,${raw}`
 }
 
 // Configura o webhook da Evolution para a instância (mensagens + conexão) usando o endereço CANÔNICO
@@ -65,20 +59,42 @@ export async function POST(request: Request) {
     // 2) Configura o webhook da instância (mensagens + conexão) apontando para o app
     const webhookAviso = await configureWebhook(cfg, instanceName, request)
 
-    // 3) Solicita o QR de conexão
-    const connectRes = await fetchWithTimeout(`${cfg.url}/instance/connect/${encodeURIComponent(instanceName)}`, {
-      headers: { apikey: cfg.key },
-    })
-    const connectJson = await connectRes.json().catch(() => null)
-    const qrCode = extractQr(connectJson)
+    // 3) Se já está conectada, não há QR a gerar (evita derrubar uma sessão saudável)
+    const estadoRes = await fetchWithTimeout(`${cfg.url}/instance/connectionState/${encodeURIComponent(instanceName)}`, { headers: { apikey: cfg.key } }, 6000).catch(() => null)
+    const estado = estadoRes?.ok ? estadoDaEvolution(await estadoRes.json().catch(() => null)) : null
+    if (estado === "open") {
+      await wsupabase.from("whatsapp_instancias").update({ qr_code: null, status: "conectado", atualizado_em: new Date().toISOString() }).eq("instance_name", instanceName)
+      return NextResponse.json({ status: "conectado", qrCode: null })
+    }
+
+    // 4) Solicita um QR NOVO. A Evolution devolve o QR em cache enquanto a sessão está "connecting":
+    //    se vier vazio ou igual ao último, reinicia a sessão e, em último caso, faz logout para forçar um novo pareamento.
+    const { data: linha } = await wsupabase.from("whatsapp_instancias").select("qr_code").eq("instance_name", instanceName).maybeSingle()
+    const pedirQr = async () => {
+      const r = await fetchWithTimeout(`${cfg.url}/instance/connect/${encodeURIComponent(instanceName)}`, { headers: { apikey: cfg.key } })
+      const j = await r.json().catch(() => null)
+      return { qr: extrairQr(j), pairingCode: extrairPairingCode(j) }
+    }
+    const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    let { qr: qrCode, pairingCode } = await pedirQr()
+    if (qrObsoleto(qrCode, linha?.qr_code)) {
+      await fetchWithTimeout(`${cfg.url}/instance/restart/${encodeURIComponent(instanceName)}`, { method: "POST", headers: { apikey: cfg.key } }, 8000).catch(() => null)
+      await espera(2500)
+      ;({ qr: qrCode, pairingCode } = await pedirQr())
+    }
+    if (qrObsoleto(qrCode, linha?.qr_code)) {
+      await fetchWithTimeout(`${cfg.url}/instance/logout/${encodeURIComponent(instanceName)}`, { method: "DELETE", headers: { apikey: cfg.key } }, 8000).catch(() => null)
+      await espera(2500)
+      ;({ qr: qrCode, pairingCode } = await pedirQr())
+    }
 
     await wsupabase
       .from("whatsapp_instancias")
       .update({ qr_code: qrCode, status: "conectando", atualizado_em: new Date().toISOString() })
       .eq("instance_name", instanceName)
 
-    if (!qrCode) return NextResponse.json({ error: "QR Code indisponível no momento. Tente novamente." }, { status: 502 })
-    return NextResponse.json({ qrCode, status: "conectando", ...(webhookAviso ? { aviso: webhookAviso } : {}) })
+    if (!qrCode) return NextResponse.json({ error: "A Evolution não gerou um QR Code novo. Aguarde alguns segundos e tente de novo." }, { status: 502 })
+    return NextResponse.json({ qrCode, pairingCode, status: "conectando", ...(webhookAviso ? { aviso: webhookAviso } : {}) })
   } catch (err) {
     // Loga a causa real no servidor (sem expor URL/chave ao client)
     const cause = (err as any)?.cause?.code || (err as any)?.name || ""

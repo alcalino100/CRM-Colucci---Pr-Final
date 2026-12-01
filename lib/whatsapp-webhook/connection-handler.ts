@@ -1,4 +1,5 @@
 import { mapConnectionState, notifyDisconnection, onlyDigits, wsupabase } from "@/lib/whatsapp/server"
+import { extrairQr } from "@/lib/whatsapp/qr"
 import { registrarStatusEntrega } from "@/lib/automation-services"
 
 export function getInstanceName(payload: Record<string, unknown> | null | undefined): string | null {
@@ -55,4 +56,18 @@ export async function handleMessageStatusUpdate(payload: Record<string, unknown>
     if (!tipo) continue
     await registrarStatusEntrega(providerMessageId, tipo)
   }
+}
+
+/** Evolution gerou um QR novo (o anterior expira em ~1 min): guarda para o painel exibir sem reiniciar nada. */
+export async function handleQrCodeUpdated(payload: Record<string, unknown> | null | undefined): Promise<void> {
+  const instanceName = getInstanceName(payload)
+  if (!instanceName) return
+  const qr = extrairQr((payload?.data ?? payload) as Record<string, any>)
+  if (!qr) return
+  // Nunca rebaixa uma instância já conectada para "conectando".
+  await wsupabase
+    .from("whatsapp_instancias")
+    .update({ qr_code: qr, status: "conectando", atualizado_em: new Date().toISOString() })
+    .eq("instance_name", instanceName)
+    .neq("status", "conectado")
 }

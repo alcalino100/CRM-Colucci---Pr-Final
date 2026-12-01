@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { logger } from "@/lib/logger"
-import { handleConnectionUpdate, handleMessageStatusUpdate } from "@/lib/whatsapp-webhook/connection-handler"
+import { handleConnectionUpdate, handleMessageStatusUpdate, handleQrCodeUpdated } from "@/lib/whatsapp-webhook/connection-handler"
 import { handleMessageUpsert } from "@/lib/whatsapp-webhook/inbound-handler"
 
 // Re-exporta funções públicas para retrocompatibilidade com testes e módulos do projeto
@@ -40,7 +40,9 @@ export async function POST(request: Request) {
     if (!payload) return ok()
 
     const event: string = (payload.event ?? payload.type ?? "").toLowerCase()
-    if (event.includes("connection")) {
+    if (event.includes("qrcode")) {
+      await handleQrCodeUpdated(payload)
+    } else if (event.includes("connection")) {
       await handleConnectionUpdate(payload)
     } else if (event.includes("messages") && event.includes("update")) {
       await handleMessageStatusUpdate(payload)

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   // Valor atual no banco (fallback caso a Evolution esteja inacessível)
   const { data: row } = await wsupabase
     .from("whatsapp_instancias")
-    .select("status, numero")
+    .select("status, numero, qr_code")
     .eq("instance_name", instanceName)
     .maybeSingle()
   let status: string = row?.status ?? "desconectado"
@@ -101,5 +101,6 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ status, numero })
+  const { data: atual } = await wsupabase.from("whatsapp_instancias").select("qr_code").eq("instance_name", instanceName).maybeSingle()
+  return NextResponse.json({ status, numero, qrCode: status === "conectado" ? null : (atual?.qr_code ?? row?.qr_code ?? null) })
 }
