@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { evolutionConfig, mapConnectionState, notifyDisconnection, onlyDigits, wsupabase } from "@/lib/whatsapp/server"
 import { exigirServicoOuSessao, negarAcesso } from "@/lib/auth/sessao"
+import { garantirWebhook } from "@/lib/whatsapp/webhook-config"
+import { extrairQr } from "@/lib/whatsapp/qr"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -21,7 +23,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms = 8000) {
 export async function sincronizarInstanciasWhatsApp() {
   const { data: instancias, error } = await wsupabase
     .from("whatsapp_instancias")
-    .select("id, corretor_id, instance_name, status, numero, qr_code")
+    .select("id, corretor_id, instance_name, status, numero, qr_code, atualizado_em")
 
   if (error || !instancias) {
     return NextResponse.json({ error: "Não foi possível carregar as instâncias." }, { status: 500 })
@@ -51,9 +53,9 @@ export async function sincronizarInstanciasWhatsApp() {
         let numero = inst.numero
         let qrCode: string | null = inst.qr_code
 
-        // Auto-healing: Se a Evolution reportou "close" ou "connecting" (queda de socket),
-        // tenta reiniciar a sessão automaticamente para reatar antes de declarar desconectado.
-        if (newStatus !== "conectado") {
+        // Auto-healing: só quando a instância ESTAVA conectada e caiu (queda de socket).
+        // Nunca reinicia uma instância em "conectando": alguém pode estar lendo o QR e o restart o invalida.
+        if (newStatus === "desconectado" && inst.status === "conectado") {
           try {
             await fetchWithTimeout(`${cfg.url}/instance/restart/${encodeURIComponent(name)}`, {
               method: "POST",
@@ -78,17 +80,16 @@ export async function sincronizarInstanciasWhatsApp() {
           }
         }
 
-        // Se continuou desconectado, busca QR Code para que o corretor já veja no painel
-        if (newStatus === "desconectado") {
+        // Se continuou desconectado e não há QR guardado, busca um para o painel (sem sobrescrever QR válido a cada ciclo)
+        if (newStatus === "desconectado" && !qrCode) {
           try {
             const qrRes = await fetchWithTimeout(`${cfg.url}/instance/connect/${encodeURIComponent(name)}`, {
               headers: { apikey: cfg.key },
             }, 6000)
             if (qrRes.ok) {
               const qrJson = await qrRes.json().catch(() => null)
-              if (qrJson?.base64) {
-                qrCode = qrJson.base64
-              }
+              const novoQr = extrairQr(qrJson)
+              if (novoQr) qrCode = novoQr
             }
           } catch {
             /* QR code opcional */
@@ -113,6 +114,9 @@ export async function sincronizarInstanciasWhatsApp() {
           }
         }
 
+        // Instâncias criadas direto na Evolution (QR do gerenciador) não têm o webhook do CRM: conserta.
+        const webhook = await garantirWebhook(name).catch(() => null)
+
         const mudou = newStatus !== inst.status || numero !== inst.numero || qrCode !== inst.qr_code
         if (mudou) {
           const patch: Record<string, unknown> = {
@@ -128,7 +132,7 @@ export async function sincronizarInstanciasWhatsApp() {
           }
         }
 
-        return { name, status: newStatus, numero, mudou }
+        return { name, status: newStatus, numero, mudou, webhook: webhook?.situacao }
       } catch (err) {
         return { name, status: inst.status, error: String(err) }
       }

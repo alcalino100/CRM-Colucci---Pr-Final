@@ -8,7 +8,7 @@
 
 import { evolutionConfig } from "@/lib/whatsapp/server"
 
-export const EVENTOS_WEBHOOK = ["MESSAGES_UPSERT", "CONNECTION_UPDATE"] as const
+export const EVENTOS_WEBHOOK = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE", "QRCODE_UPDATED"] as const
 const ORIGEM_PADRAO = "https://crm-colucci-pre-final.vercel.app"
 
 export interface WebhookAtual {
@@ -72,6 +72,8 @@ export function diagnosticarWebhook(atual: WebhookAtual | null, urlEsperada: str
   if (!mesmaUrl(atual.url, urlEsperada)) motivos.push("url diferente da canônica")
   if (atual.enabled === false) motivos.push("webhook desabilitado")
   if (!atual.events.includes("MESSAGES_UPSERT")) motivos.push("evento MESSAGES_UPSERT ausente")
+  if (!atual.events.includes("CONNECTION_UPDATE")) motivos.push("evento CONNECTION_UPDATE ausente")
+  if (!atual.events.includes("QRCODE_UPDATED")) motivos.push("evento QRCODE_UPDATED ausente")
   return { ok: motivos.length === 0, motivos }
 }
 

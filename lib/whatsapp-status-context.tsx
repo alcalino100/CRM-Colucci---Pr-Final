@@ -166,7 +166,12 @@ export function WhatsAppStatusProvider({ children }: { children: React.ReactNode
   useEffect(() => {
     void fetchInstances()
     const stopInterval = safeSetInterval(() => {
-      void fetchInstances(true)
+      void (async () => {
+        // Confere na Evolution quem aparece fora do ar (reconectou pelo gerenciador? o aviso some em até 1 min)
+        const fora = instancesRef.current.filter((i) => !(i as { oficial?: boolean }).oficial && i.status !== "conectado").slice(0, 6)
+        await Promise.allSettled(fora.map((i) => fetch(`/api/whatsapp/refresh?instanceName=${encodeURIComponent(i.instance_name)}`)))
+        await fetchInstances(true)
+      })()
     }, 60_000)
     return () => stopInterval()
   }, [fetchInstances])

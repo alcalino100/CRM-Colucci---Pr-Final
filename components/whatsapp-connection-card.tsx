@@ -86,8 +86,9 @@ export function WhatsappConnectionCard({
     (name: string) => {
       stopPolling()
       const inicio = Date.now()
+      let ultimaRenovacao = inicio
       pollCleanupRef.current = safeSetInterval(async () => {
-        if (Date.now() - inicio > 120_000) {
+        if (Date.now() - inicio > 300_000) {
           stopPolling()
           return
         }
@@ -99,6 +100,24 @@ export function WhatsappConnectionCard({
             setNumero(json.numero ?? null)
             setQrCode(null)
             stopPolling()
+            return
+          }
+          // QR renovado pela Evolution (webhook) aparece sozinho na tela
+          if (typeof json.qrCode === "string" && json.qrCode) setQrCode(json.qrCode)
+          // O QR do WhatsApp expira em ~1 min: pede um novo antes de a pessoa tentar ler um vencido
+          if (Date.now() - ultimaRenovacao > 45_000) {
+            ultimaRenovacao = Date.now()
+            const nova = await fetch("/api/whatsapp/connect", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ instanceName: name }),
+            })
+            const nj = await nova.json().catch(() => null)
+            if (nj?.status === "conectado") {
+              setEstado("conectado")
+              setQrCode(null)
+              stopPolling()
+            } else if (nj?.qrCode) setQrCode(nj.qrCode)
           }
         } catch {
           /* continua tentando */
@@ -139,6 +158,11 @@ export function WhatsappConnectionCard({
         body: JSON.stringify({ instanceName: name }),
       })
       const json = await res.json()
+      if (res.ok && json.status === "conectado") {
+        setEstado("conectado")
+        setQrCode(null)
+        return
+      }
       if (!res.ok || !json.qrCode) {
         setEstado("erro")
         setErro(json.error ?? "Não foi possível gerar o QR Code.")

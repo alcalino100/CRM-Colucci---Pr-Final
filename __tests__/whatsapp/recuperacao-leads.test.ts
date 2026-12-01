@@ -29,7 +29,8 @@ describe("webhook canônico", () => {
     expect(diagnosticarWebhook({ url: "https://preview-123.vercel.app/api/whatsapp/webhook?secret=s1", enabled: true, events: ["MESSAGES_UPSERT"] }, esperada).motivos).toContain("url diferente da canônica")
     expect(diagnosticarWebhook({ url: esperada, enabled: false, events: ["MESSAGES_UPSERT"] }, esperada).motivos).toContain("webhook desabilitado")
     expect(diagnosticarWebhook({ url: esperada, enabled: true, events: ["CONNECTION_UPDATE"] }, esperada).motivos).toContain("evento MESSAGES_UPSERT ausente")
-    expect(diagnosticarWebhook({ url: esperada, enabled: true, events: ["MESSAGES_UPSERT", "CONNECTION_UPDATE"] }, esperada).ok).toBe(true)
+    expect(diagnosticarWebhook({ url: esperada, enabled: true, events: ["MESSAGES_UPSERT", "CONNECTION_UPDATE"] }, esperada).motivos).toContain("evento QRCODE_UPDATED ausente")
+    expect(diagnosticarWebhook({ url: esperada, enabled: true, events: ["MESSAGES_UPSERT", "CONNECTION_UPDATE", "QRCODE_UPDATED"] }, esperada).ok).toBe(true)
   })
   it("compara a URL por origem+caminho e detecta segredo trocado", () => {
     const esperada = "https://crm.com/api/whatsapp/webhook?secret=novo"
