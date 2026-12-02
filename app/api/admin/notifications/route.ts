@@ -4,6 +4,10 @@ import { SUPABASE_URL } from "@/lib/supabase/config"
 import { SUPABASE_SERVER_KEY } from "@/lib/supabase/server-key"
 import { NOTIFICACOES_COLUMNS } from "@/lib/supabase/projections"
 import { exigirGestor, negarAcesso } from "@/lib/auth/sessao"
+import { isGestorNivel } from "@/lib/roles"
+
+/** Gestor, gestor de módulo ou master (visitante é só leitura e não passa). */
+const ehGestorAtivoRole = (r: string) => isGestorNivel(r as never) && r !== "visitante"
 
 type Payload = {
   senderId?: string
@@ -44,7 +48,7 @@ export async function POST(request: Request) {
     .eq("id", body.senderId)
     .maybeSingle()
   if (senderError) return fail(500, "DATABASE_ERROR", "Não foi possível validar o remetente.", senderError.message)
-  if (!sender || sender.role !== "gestor" || sender.status !== "ativo") return fail(403, "AUTHORIZATION_ERROR", "Acesso restrito a gestores ativos.")
+  if (!sender || !ehGestorAtivoRole(sender.role) || sender.status !== "ativo") return fail(403, "AUTHORIZATION_ERROR", "Acesso restrito a gestores ativos.")
 
   if (body.paraUsuarioId) {
     const { data: recipient, error } = await supabase.from("usuarios").select("id,status").eq("id", body.paraUsuarioId).maybeSingle()
