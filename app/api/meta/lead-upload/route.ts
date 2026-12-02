@@ -9,6 +9,10 @@ import { SUPABASE_URL } from "@/lib/supabase/config"
 import { SUPABASE_SERVER_KEY } from "@/lib/supabase/server-key"
 import { resolveMetaToken, metaPixelId, buildPurchaseEvent, sendMetaEvents, persistMetaEventLog } from "@/lib/meta/capi"
 import { exigirGestor, negarAcesso } from "@/lib/auth/sessao"
+import { isGestorNivel } from "@/lib/roles"
+
+/** Gestor, gestor de módulo ou master (visitante é só leitura e não passa). */
+const ehGestorAtivoRole = (r: string) => isGestorNivel(r as never) && r !== "visitante"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -36,7 +40,7 @@ export async function POST(req: Request) {
     .eq("id", usuario_id)
     .maybeSingle()
   if (ue) return NextResponse.json({ ok: false, erro: ue.message }, { status: 500 })
-  if (!usuario || usuario.role !== "gestor" || usuario.status !== "ativo")
+  if (!usuario || !ehGestorAtivoRole(usuario.role) || usuario.status !== "ativo")
     return NextResponse.json({ ok: false, erro: "Acesso restrito a gestores ativos" }, { status: 403 })
 
   const { data: lead, error: le } = await supabase
