@@ -122,3 +122,17 @@ describe("ordenarAlvos (recuperação justa)", () => {
     expect(ordenarAlvos(["b", "a", "c"], new Map([["c", 1]]))).toEqual(["c", "a", "b"])
   })
 })
+
+import { comUsuarioId } from "@/lib/whatsapp/notificacoes"
+describe("comUsuarioId (notificacoes exige usuario_id)", () => {
+  it("usa o próprio, depois o destinatário direto, depois o gestor de reserva", () => {
+    const r = comUsuarioId(
+      [{ usuario_id: "u0", mensagem: "a" }, { para_usuario_id: "c1", mensagem: "b" }, { para_role: "gestor", mensagem: "c" }],
+      "g1",
+    )
+    expect(r.map((n) => n.usuario_id)).toEqual(["u0", "c1", "g1"])
+  })
+  it("sem reserva e sem dono mantém a linha (o erro do banco fica visível no log)", () => {
+    expect(comUsuarioId([{ para_role: "gestor" }], null)[0].usuario_id).toBeUndefined()
+  })
+})

@@ -7,6 +7,7 @@
 //   3. resgata da Evolution as mensagens do período perdido (cria os leads que faltaram, sem acionar a IA).
 
 import { logger } from "@/lib/logger"
+import { gravarNotificacoes } from "@/lib/whatsapp/notificacoes"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { garantirWebhook, reiniciarInstancia, type ResultadoGarantirWebhook } from "@/lib/whatsapp/webhook-config"
 import { resgatarMensagens, type ResultadoResgate } from "@/lib/whatsapp/resgate-mensagens"
@@ -112,9 +113,7 @@ export async function recuperarInstancias(params: {
         `${resgate.erro ? ` — aviso: ${resgate.erro}` : ""}.`
       const notifs: Record<string, unknown>[] = [{ mensagem, tipo: TIPO_NOTIFICACAO_RECUPERACAO, modulo: "vendas", para_role: "gestor" }]
       if (corretorId) notifs.push({ mensagem, tipo: TIPO_NOTIFICACAO_RECUPERACAO, modulo: "vendas", para_usuario_id: corretorId })
-      const { error: erroNotif } = await wsupabase.from("notificacoes").insert(notifs)
-      // Antes o erro do insert era engolido: sem registro o "cooldown de 6h" nunca valia e as mesmas linhas eram reprocessadas a cada 30 min.
-      if (erroNotif) logger.warn("Auto-recuperação: notificação não gravada (cooldown não vale)", { instanceName, error: erroNotif.message })
+      await gravarNotificacoes(notifs)
     } catch (error) {
       logger.warn("Auto-recuperação: falha ao registrar notificação", { instanceName, error: error instanceof Error ? error.message : String(error) })
     }

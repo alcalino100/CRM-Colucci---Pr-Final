@@ -303,7 +303,9 @@ export async function notifyDisconnection(instanceName: string): Promise<void> {
       modulo: "vendas",
       para_role: "gestor",
     })
-    await wsupabase.from("notificacoes").insert(notifs)
+    // import dinâmico: notificacoes.ts importa este arquivo (evita ciclo)
+    const { gravarNotificacoes } = await import("@/lib/whatsapp/notificacoes")
+    await gravarNotificacoes(notifs)
   } catch {
     /* notificação é best-effort */
   }
