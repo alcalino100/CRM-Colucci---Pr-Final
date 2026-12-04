@@ -111,3 +111,14 @@ describe("avaliarInstancia", () => {
     expect(t).toContain("(jessica-borin-a74b1118)")
   })
 })
+
+import { ordenarAlvos } from "@/lib/whatsapp/auto-recuperacao"
+describe("ordenarAlvos (recuperação justa)", () => {
+  it("linhas mais movimentadas vão primeiro, para não serem barradas por linhas quase paradas", () => {
+    const rec = new Map([["abraao", 20], ["gabriel", 5], ["luciana", 359], ["brayon", 173]])
+    expect(ordenarAlvos(["abraao", "gabriel", "luciana", "brayon"], rec)).toEqual(["luciana", "brayon", "abraao", "gabriel"])
+  })
+  it("desempata pelo nome e trata instância sem dado como 0", () => {
+    expect(ordenarAlvos(["b", "a", "c"], new Map([["c", 1]]))).toEqual(["c", "a", "b"])
+  })
+})

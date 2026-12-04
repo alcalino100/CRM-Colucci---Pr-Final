@@ -138,7 +138,7 @@ export async function verificarSaudeInstancias(opts: { agora?: Date; simulacao?:
   if (!simulacao) {
     try {
       recuperacao = await recuperarInstancias({
-        conectadas: instancias.filter((i) => i.status === "conectado").map((i) => ({ instanceName: i.instanceName, ultimaRecebida: i.ultimaRecebida })),
+        conectadas: instancias.filter((i) => i.status === "conectado").map((i) => ({ instanceName: i.instanceName, ultimaRecebida: i.ultimaRecebida, recebidasNaJanela: i.recebidasNaJanela })),
         problemas,
         agora,
       })

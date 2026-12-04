@@ -14,7 +14,7 @@ import type { ProblemaInstancia } from "@/lib/whatsapp/saude-instancias"
 
 export const TIPO_NOTIFICACAO_RECUPERACAO = "whatsapp_auto_recuperacao"
 export const COOLDOWN_RESTART_HORAS = 6
-export const MAX_RECUPERACOES_POR_EXECUCAO = 3
+export const MAX_RECUPERACOES_POR_EXECUCAO = 6
 export const JANELA_RESGATE_PADRAO_HORAS = 72
 export const ORCAMENTO_MS = 45_000
 
@@ -30,6 +30,15 @@ export interface ResultadoRecuperacao {
   webhooksReparados: string[]
   webhooksComFalha: string[]
   acoes: AcaoRecuperacao[]
+}
+
+/**
+ * Ordem dos alvos da recuperação: as linhas mais movimentadas primeiro (é onde mais lead se perde).
+ * Antes valia a ordem do banco: três linhas quase paradas (resgate sempre vazio) ocupavam as 3 vagas
+ * de TODA execução e as linhas de alto volume, como a da Luciana, nunca eram recuperadas.
+ */
+export function ordenarAlvos(nomes: string[], recebidasPor: Map<string, number>): string[] {
+  return [...nomes].sort((a, b) => (recebidasPor.get(b) ?? 0) - (recebidasPor.get(a) ?? 0) || a.localeCompare(b))
 }
 
 /** Início da janela de resgate: da última mensagem recebida (com folga de 1h) ou, sem dados, 72h atrás. */
@@ -54,7 +63,7 @@ async function reiniciadaRecentemente(instanceName: string, agora: Date): Promis
 }
 
 export async function recuperarInstancias(params: {
-  conectadas: { instanceName: string; ultimaRecebida: string | null }[]
+  conectadas: { instanceName: string; ultimaRecebida: string | null; recebidasNaJanela?: number }[]
   problemas: ProblemaInstancia[]
   agora?: Date
 }): Promise<ResultadoRecuperacao> {
@@ -76,10 +85,11 @@ export async function recuperarInstancias(params: {
   }
 
   // 2) Instâncias mudas (ou com webhook que acabou de ser consertado): reinicia e resgata
-  const alvos = params.conectadas
-    .map((c) => c.instanceName)
-    .filter((n) => mudas.has(n) || webhookPor.get(n) === "reparado")
-    .slice(0, MAX_RECUPERACOES_POR_EXECUCAO)
+  const recebidasPor = new Map(params.conectadas.map((c) => [c.instanceName, c.recebidasNaJanela ?? 0]))
+  const alvos = ordenarAlvos(
+    params.conectadas.map((c) => c.instanceName).filter((n) => mudas.has(n) || webhookPor.get(n) === "reparado"),
+    recebidasPor,
+  ).slice(0, MAX_RECUPERACOES_POR_EXECUCAO)
 
   for (const instanceName of alvos) {
     if (Date.now() - inicio > ORCAMENTO_MS) break
@@ -102,7 +112,9 @@ export async function recuperarInstancias(params: {
         `${resgate.erro ? ` — aviso: ${resgate.erro}` : ""}.`
       const notifs: Record<string, unknown>[] = [{ mensagem, tipo: TIPO_NOTIFICACAO_RECUPERACAO, modulo: "vendas", para_role: "gestor" }]
       if (corretorId) notifs.push({ mensagem, tipo: TIPO_NOTIFICACAO_RECUPERACAO, modulo: "vendas", para_usuario_id: corretorId })
-      await wsupabase.from("notificacoes").insert(notifs)
+      const { error: erroNotif } = await wsupabase.from("notificacoes").insert(notifs)
+      // Antes o erro do insert era engolido: sem registro o "cooldown de 6h" nunca valia e as mesmas linhas eram reprocessadas a cada 30 min.
+      if (erroNotif) logger.warn("Auto-recuperação: notificação não gravada (cooldown não vale)", { instanceName, error: erroNotif.message })
     } catch (error) {
       logger.warn("Auto-recuperação: falha ao registrar notificação", { instanceName, error: error instanceof Error ? error.message : String(error) })
     }
