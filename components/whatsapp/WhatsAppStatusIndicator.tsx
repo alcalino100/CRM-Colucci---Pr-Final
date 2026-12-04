@@ -8,6 +8,7 @@ import {
   Copy,
   ExternalLink,
   Loader2,
+  LifeBuoy,
   QrCode,
   RefreshCw,
   Search,
@@ -60,6 +61,33 @@ export function WhatsAppStatusIndicator() {
       .writeText(texto)
       .then(() => toast(`Mensagem de aviso para ${nome} copiada!`))
       .catch(() => toast("Não foi possível copiar.", "error"))
+  }
+
+  const [resgatando, setResgatando] = useState<string | null>(null)
+  // Busca na Evolution o que a linha recebeu e não chegou ao CRM (cria os leads de anúncio que faltaram).
+  const handleResgatar = async (instanceName: string) => {
+    if (resgatando) return
+    setResgatando(instanceName)
+    try {
+      const res = await fetch("/api/whatsapp/resgatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instanceName, horas: 72, reiniciar: true }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        toast(json?.error ?? "Não foi possível resgatar as mensagens.", "error")
+        return
+      }
+      const r = json?.resgate
+      const criados = json?.reconciliacao?.leadsCriados ?? 0
+      if (r?.erro) toast(`Resgate incompleto: ${r.erro}`, "error")
+      else toast(`Resgate concluído: ${r?.encontradas ?? 0} mensagens na Evolution, ${r?.processadas ?? 0} reprocessadas${criados ? `, ${criados} lead(s) criado(s)` : ""}.`)
+    } catch {
+      toast("Falha de conexão ao resgatar mensagens.", "error")
+    } finally {
+      setResgatando(null)
+    }
   }
 
   const handleRefreshSingle = async (instanceName: string) => {
@@ -394,6 +422,15 @@ export function WhatsAppStatusIndicator() {
                           )}
                         </>
                       ) : (
+                        <>
+                        <button
+                          onClick={() => handleResgatar(inst.instance_name)}
+                          disabled={resgatando !== null}
+                          className="flex items-center gap-1 rounded-md p-1.5 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+                          title="Resgatar mensagens perdidas (reinicia a sessão e cria os leads que faltaram)"
+                        >
+                          <LifeBuoy className={cn("size-3.5", resgatando === inst.instance_name && "animate-pulse")} />
+                        </button>
                         <button
                           onClick={() => handleRefreshSingle(inst.instance_name)}
                           disabled={checkingInstance === inst.instance_name}
@@ -407,6 +444,7 @@ export function WhatsAppStatusIndicator() {
                             )}
                           />
                         </button>
+                        </>
                       )}
                     </div>
                   </div>
