@@ -80,3 +80,21 @@ describe("reconciliação de leads de anúncio", () => {
     expect(r.map((m) => m.id)).toEqual(["1", "3", "4"])
   })
 })
+
+import { timestampSeg } from "@/lib/whatsapp/resgate-mensagens"
+import { resumoResgate } from "@/lib/whatsapp/resumo-resgate"
+describe("resgate: timestamp e resumo", () => {
+  it("normaliza segundos, milissegundos, texto e {low}", () => {
+    expect(timestampSeg({ messageTimestamp: 1796400000 })).toBe(1796400000)
+    expect(timestampSeg({ messageTimestamp: 1796400000123 })).toBe(1796400000)
+    expect(timestampSeg({ messageTimestamp: "1796400000" })).toBe(1796400000)
+    expect(timestampSeg({ messageTimestamp: { low: 1796400000 } })).toBe(1796400000)
+    expect(timestampSeg({})).toBe(0)
+  })
+  it("resumo mostra o erro real ou o que foi recuperado", () => {
+    expect(resumoResgate({ resgate: { erro: "Evolution respondeu 404" } })).toContain("Evolution respondeu 404")
+    expect(resumoResgate({ resgate: { encontradas: 40, novas: 3 }, reconciliacao: { leadsCriados: 2 } })).toContain("3 novas")
+    expect(resumoResgate({ resgate: { encontradas: 40, novas: 0, ultimaNaEvolution: "2026-12-04T13:41:00Z" } })).toContain("Última mensagem")
+    expect(resumoResgate(null)).toContain("Não foi possível")
+  })
+})

@@ -21,6 +21,7 @@ import { useAuth } from "@/lib/auth-context"
 import { Button } from "@/components/ui/button"
 import { Badge, Card, Dialog, Input, useToast } from "@/components/ui/primitives"
 import { cn } from "@/lib/utils"
+import { resumoResgate } from "@/lib/whatsapp/resumo-resgate"
 
 export function WhatsAppStatusIndicator() {
   const { user } = useAuth()
@@ -79,10 +80,7 @@ export function WhatsAppStatusIndicator() {
         toast(json?.error ?? "Não foi possível resgatar as mensagens.", "error")
         return
       }
-      const r = json?.resgate
-      const criados = json?.reconciliacao?.leadsCriados ?? 0
-      if (r?.erro) toast(`Resgate incompleto: ${r.erro}`, "error")
-      else toast(`Resgate concluído: ${r?.encontradas ?? 0} mensagens na Evolution, ${r?.processadas ?? 0} reprocessadas${criados ? `, ${criados} lead(s) criado(s)` : ""}.`)
+      toast(resumoResgate(json), json?.resgate?.erro ? "error" : "success")
     } catch {
       toast("Falha de conexão ao resgatar mensagens.", "error")
     } finally {

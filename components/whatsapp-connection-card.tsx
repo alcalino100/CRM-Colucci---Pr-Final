@@ -1,10 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { CheckCircle2, Loader2, MessageCircle, QrCode, RefreshCw, XCircle } from "lucide-react"
+import { CheckCircle2, LifeBuoy, Loader2, MessageCircle, QrCode, RefreshCw, XCircle } from "lucide-react"
 import { Badge, Card, CardContent, CardHeader, CardTitle, Dialog, Skeleton, useToast } from "@/components/ui/primitives"
 import { Button } from "@/components/ui/button"
 import { safeSetInterval } from "@/hooks/use-safe-interval"
+import { resumoResgate } from "@/lib/whatsapp/resumo-resgate"
 
 type Estado = "idle" | "gerando_qr" | "aguardando_leitura" | "conectado" | "erro"
 
@@ -177,6 +178,27 @@ export function WhatsappConnectionCard({
     }
   }
 
+  // Resgate manual: busca na Evolution o que a linha recebeu e não chegou ao CRM (cria os leads que faltaram)
+  const [resgatando, setResgatando] = useState(false)
+  async function resgatar() {
+    if (!instanceName || resgatando) return
+    setResgatando(true)
+    try {
+      const res = await fetch("/api/whatsapp/resgatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instanceName, horas: 72, reiniciar: true }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) toast(json?.error ?? "Não foi possível resgatar as mensagens.", "error")
+      else toast(resumoResgate(json), json?.resgate?.erro ? "error" : "success")
+    } catch {
+      toast("Falha de conexão ao resgatar mensagens.", "error")
+    } finally {
+      setResgatando(false)
+    }
+  }
+
   // Atualização manual: consulta o estado real na Evolution e sincroniza a UI
   async function atualizar() {
     if (!instanceName || atualizando) return
@@ -308,6 +330,13 @@ export function WhatsappConnectionCard({
         {estado !== "conectado" && !carregandoStatus && (
           <Button variant={estado === "erro" ? "outline" : "default"} onClick={conectar} disabled={estado === "gerando_qr"} className="w-full">
             {estado === "aguardando_leitura" ? "Gerar novo QR Code" : estado === "erro" ? "Tentar novamente" : "Conectar WhatsApp"}
+          </Button>
+        )}
+
+        {estado === "conectado" && !carregandoStatus && (
+          <Button variant="outline" onClick={resgatar} disabled={resgatando || desconectando} className="w-full gap-2" title="Busca na Evolution as mensagens dos últimos 3 dias que não chegaram ao CRM e cria os leads que faltaram">
+            {resgatando ? <Loader2 className="size-4 animate-spin" /> : <LifeBuoy className="size-4" />}
+            Resgatar mensagens perdidas
           </Button>
         )}
 
