@@ -1,5 +1,6 @@
 import { notifyGestorWhatsApp, wsupabase } from "@/lib/whatsapp/server"
 import { logger } from "@/lib/logger"
+import { gravarNotificacoes } from "@/lib/whatsapp/notificacoes"
 import { recuperarInstancias, type ResultadoRecuperacao } from "@/lib/whatsapp/auto-recuperacao"
 import { reconciliarLeadsDeAnuncio, type ResultadoReconciliacao } from "@/lib/whatsapp/reconciliar-leads"
 import {
@@ -125,7 +126,7 @@ export async function verificarSaudeInstancias(opts: { agora?: Date; simulacao?:
       notifs.push({ mensagem, tipo: TIPO_NOTIFICACAO_SAUDE, modulo: "vendas", para_role: "gestor" })
       alertados.push(problema.instanceName)
     }
-    await wsupabase.from("notificacoes").insert(notifs)
+    await gravarNotificacoes(notifs)
 
     // O WhatsApp do gestor não recebe mais aviso na hora: ele sai agrupado no resumo das 08h/12h/18h
     // (enviarResumoAlertasWhatsApp). Aqui só o painel do CRM é avisado.
