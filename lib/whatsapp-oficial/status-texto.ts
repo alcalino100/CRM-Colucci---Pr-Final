@@ -32,7 +32,7 @@ export function explicarStatusNumero(status: string | null | undefined): { gravi
 export const LIMITE_LEGIVEL: Record<string, string> = { TIER_50: "50 conversas/24h", TIER_250: "250 conversas/24h", TIER_1K: "1.000 conversas/24h", TIER_10K: "10.000 conversas/24h", TIER_100K: "100.000 conversas/24h", TIER_UNLIMITED: "ilimitado" }
 
 export type ProblemaBruto = { entidade: string; codigo: number | null; descricao: string; solucao: string | null }
-export type ProblemaTraduzido = { titulo: string; ajuda: string; gravidade: "erro" | "atencao" }
+export type ProblemaTraduzido = { titulo: string; ajuda: string; gravidade: "erro" | "atencao"; /** Onde a Meta aponta o problema (entidades, código e texto original). */ detalhe?: string }
 
 /**
  * Traduz os problemas de "saúde de envio" que a Meta devolve em inglês. Alguns não têm relação com mensagens
@@ -40,9 +40,24 @@ export type ProblemaTraduzido = { titulo: string; ajuda: string; gravidade: "err
  */
 export function traduzirProblemas(lista: ProblemaBruto[]): ProblemaTraduzido[] {
   const out: ProblemaTraduzido[] = []
-  const vistos = new Set<string>()
-  const add = (p: ProblemaTraduzido) => { if (!vistos.has(p.titulo)) { vistos.add(p.titulo); out.push(p) } }
+  const vistos = new Map<string, { entidades: Set<string>; codigos: Set<number>; original: string; item: ProblemaTraduzido }>()
+  let atual: ProblemaBruto | null = null
+  const add = (p: ProblemaTraduzido) => {
+    const bruto = atual
+    const ja = vistos.get(p.titulo)
+    if (ja) {
+      if (bruto?.entidade) ja.entidades.add(bruto.entidade)
+      if (bruto?.codigo != null) ja.codigos.add(bruto.codigo)
+    } else {
+      vistos.set(p.titulo, { entidades: new Set(bruto?.entidade ? [bruto.entidade] : []), codigos: new Set(bruto?.codigo != null ? [bruto.codigo] : []), original: bruto?.descricao ?? "", item: p })
+      out.push(p)
+    }
+    const v = vistos.get(p.titulo)!
+    const partes = [v.entidades.size ? `onde: ${[...v.entidades].join(", ")}` : "", v.codigos.size ? `código ${[...v.codigos].join(", ")}` : "", v.original ? `Meta: "${v.original}"` : ""].filter(Boolean)
+    v.item.detalhe = partes.join(" · ") || undefined
+  }
   for (const p of lista) {
+    atual = p
     const d = p.descricao.toLowerCase()
     if (d.includes("sip") || d.includes("calling")) continue // chamadas de voz: não afeta o envio de mensagens
     if (d.includes("payment method")) {
