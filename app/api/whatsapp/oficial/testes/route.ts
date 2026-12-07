@@ -2,7 +2,7 @@ import crypto from "crypto"
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirGestor, negarAcesso } from "@/lib/auth/sessao"
-import { enviarModeloOficial, enviarTextoOficial, listarModelos, saudeDoEnvio, situacaoDaConta, statusDoNumero } from "@/lib/whatsapp-oficial/client"
+import { enviarModeloOficial, enviarTextoOficial, garantirAssinaturaDoApp, listarModelos, saudeDoEnvio, situacaoDaConta, statusDoNumero } from "@/lib/whatsapp-oficial/client"
 import { instanceDoCanal, segredoApp, statusConfiguracao, tokenVerificacao } from "@/lib/whatsapp-oficial/config"
 import { explicarNomeExibicao, explicarStatusNumero, LIMITE_LEGIVEL, traduzirProblemas } from "@/lib/whatsapp-oficial/status-texto"
 import { registrarEnvioOficial } from "@/lib/whatsapp-oficial/envio"
@@ -60,6 +60,10 @@ export async function POST(request: Request) {
         if (!conta.ok) passo(`Consulta da conta (WABA ${cn.waba_id})`, false, `Não consegui consultar a conta na Meta: ${conta.erro}. Confira se o token tem acesso a essa WABA.`)
         else if (conta.pagamento === null) passo(`Forma de pagamento da conta`, true, `A Meta não deixa este token ler a cobrança da WABA ${cn.waba_id} (normal fora de provedores BSP). Vale a linha "Pode enviar": se estiver liberada, o pagamento está certo.`)
         if (conta.ok && conta.pagamento !== null) passo(`Forma de pagamento da conta`, conta.pagamento, conta.pagamento ? "cadastrada" : "NÃO encontrada: sem ela a Meta aceita o envio mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.")
+      }
+      if (cn.waba_id) {
+        const ass = await garantirAssinaturaDoApp(cn.waba_id)
+        passo(`Recebimento de mensagens (app assinado na WABA ${cn.waba_id})`, ass.ok, ass.ok ? (ass.jaAssinado ? "O app está assinado: a Meta envia as mensagens recebidas ao webhook." : "O app NÃO estava assinado nesta WABA; assinei agora. As mensagens recebidas passam a chegar.") : `Não consegui assinar o app na WABA: ${ass.erro}. Em Meta for Developers › WhatsApp › Configuração, confira se o webhook tem o campo "messages" assinado.`)
       }
       const st = explicarStatusNumero(r.statusNumero)
       passo(`Status do número "${cn.nome}"`, st.gravidade === "ok", `${st.titulo} · qualidade ${r.qualidade ?? "?"}${r.limite ? ` · limite ${LIMITE_LEGIVEL[r.limite] ?? r.limite}` : ""}${r.modoConta ? ` · modo ${r.modoConta}` : ""}`)
