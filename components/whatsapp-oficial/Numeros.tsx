@@ -34,7 +34,7 @@ function StatusVivo({ canalId }: { canalId: string }) {
       {nome.gravidade !== "ok" && <p className="text-xs text-muted-foreground">{nome.ajuda}</p>}
       {v.conta?.pagamento === false && !traduzirProblemas(v.saude?.problemas ?? []).some((p) => p.titulo.includes("pagamento")) && <p className="text-xs text-red-700">Sem forma de pagamento a Meta aceita o envio, mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.</p>}
       {traduzirProblemas(v.saude?.problemas ?? []).map((p, i) => (
-        <p key={i} className={p.gravidade === "erro" ? "text-xs text-red-700" : "text-xs text-amber-800"}><b>{p.titulo}.</b> {p.ajuda}</p>
+        <p key={i} className={p.gravidade === "erro" ? "text-xs text-red-700" : "text-xs text-amber-800"}><b>{p.titulo}.</b> {p.ajuda}{p.detalhe && <span className="mt-0.5 block text-[11px] opacity-80">{p.detalhe}</span>}</p>
       ))}
     </div>
   )

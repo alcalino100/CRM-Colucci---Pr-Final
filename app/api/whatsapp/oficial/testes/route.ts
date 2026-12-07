@@ -53,10 +53,12 @@ export async function POST(request: Request) {
       const saude = await saudeDoEnvio(cn.phone_number_id)
       if (saude.ok) {
         const pode = saude.pode === "AVAILABLE"
-        passo(`Pode enviar ("${cn.nome}")`, pode, pode ? "A Meta informa que o número está liberado para enviar." : `${saude.pode ?? "indefinido"}${traduzirProblemas(saude.problemas).length ? ": " + traduzirProblemas(saude.problemas).map((p) => `${p.titulo}. ${p.ajuda}`).join(" | ") : ""}`)
+        passo(`Pode enviar ("${cn.nome}")`, pode, pode ? "A Meta informa que o número está liberado para enviar." : `${saude.pode ?? "indefinido"}${traduzirProblemas(saude.problemas).length ? ": " + traduzirProblemas(saude.problemas).map((p) => `${p.titulo}. ${p.ajuda}${p.detalhe ? ` [${p.detalhe}]` : ""}`).join(" | ") : ""}`)
       }
       if (cn.waba_id) {
         const conta = await situacaoDaConta(cn.waba_id)
+        if (!conta.ok) passo(`Forma de pagamento da conta`, false, `Não consegui consultar a conta ${cn.waba_id} na Meta: ${conta.erro}. Confira se o token tem acesso a essa WABA.`)
+        else if (conta.pagamento === null) passo(`Forma de pagamento da conta`, false, `A Meta não devolveu o campo de pagamento da WABA ${cn.waba_id} (sem forma de pagamento vinculada ou token sem permissão de cobrança).`)
         if (conta.ok && conta.pagamento !== null) passo(`Forma de pagamento da conta`, conta.pagamento, conta.pagamento ? "cadastrada" : "NÃO encontrada: sem ela a Meta aceita o envio mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.")
       }
       const st = explicarStatusNumero(r.statusNumero)

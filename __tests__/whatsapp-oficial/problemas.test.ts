@@ -12,6 +12,9 @@ describe("traduzirProblemas", () => {
     expect(r).toHaveLength(1)
     expect(r[0].titulo).toContain("pagamento")
     expect(r[0].gravidade).toBe("erro")
+    expect(r[0].detalhe).toContain("PHONE_NUMBER")
+    expect(r[0].detalhe).toContain("WABA")
+    expect(r[0].detalhe).toContain("BUSINESS")
   })
   it("traduz número não vinculado (OTP)", () => {
     const r = traduzirProblemas([p("The phone number you are trying to send messages from is not linked to your WhatsApp account. Register and finish the OTP authentication process")])
