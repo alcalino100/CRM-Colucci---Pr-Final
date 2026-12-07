@@ -12,7 +12,8 @@ export async function GET(request: Request) {
   const auth = exigirSessao(request)
   if (!auth.ok) return negarAcesso(auth)
 
-  const { data: instancias, error } = await wsupabase
+  const soOficial = auth.sessao.role === "relacoes_publicas" // atendente de RP não vê as instâncias de corretores
+  const { data: instancias, error } = soOficial ? { data: [], error: null } : await wsupabase
     .from("whatsapp_instancias")
     .select(WHATSAPP_INSTANCIAS_COLUMNS)
     .order("criado_em", { ascending: true })
@@ -45,6 +46,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = exigirSessao(request)
   if (!auth.ok) return negarAcesso(auth)
+  if (auth.sessao.role === "relacoes_publicas") return NextResponse.json({ error: "Acesso restrito." }, { status: 403 })
 
   let body: { corretorId?: string; corretorNome?: string }
   try {

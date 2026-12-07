@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { BellRing, Building2, CalendarDays, KanbanSquare, LayoutDashboard, LogOut, Menu, KeyRound, Shield, ScrollText, BarChart3, ClipboardCheck, FileSignature, MessageCircle, MessagesSquare, UserCircle, UsersRound, X, Handshake, UserPlus, Zap, Workflow, Inbox, ChevronDown, Bot, Crown, Archive } from "lucide-react"
+import { BellRing, Building2, CalendarDays, KanbanSquare, LayoutDashboard, LogOut, Menu, KeyRound, Shield, ScrollText, BarChart3, ClipboardCheck, FileSignature, MessageCircle, MessagesSquare, UserCircle, UsersRound, X, Handshake, UserPlus, Zap, Workflow, Inbox, ChevronDown, Bot, Crown, Archive, HeartHandshake } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import type { Role } from "@/lib/mock-data"
-import { ROLE_LABEL, isAdminRole, isGestorNivel, isSomenteLeitura, nivelRole, podeLocacao, podeVendas } from "@/lib/roles"
+import { ROLE_LABEL, isAdminRole, isGestorNivel, isRelacoesPublicas, isSomenteLeitura, nivelRole, podeLocacao, podeRelacoesPublicas, podeVendas } from "@/lib/roles"
 import { BRAND_DEFAULTS, applyBrand, getInitialBrand, isMasterEmail, loadBrand, type BrandSettings } from "@/lib/master"
 import { ToastProvider } from "@/components/ui/primitives"
 import { BRTClock } from "@/lib/timezone"
@@ -80,6 +80,10 @@ const NAV_AUTOMACOES: { href: string; label: string; icon: any; roles: Role[] }[
   { href: "/automacoes/relatorio", label: "Relatório Diário", icon: BarChart3, roles: ["gestor"] },
 ]
 
+const NAV_RP: { href: string; label: string; icon: any; roles: Role[] }[] = [
+  { href: "/relacoes-publicas", label: "Relações Públicas", icon: HeartHandshake, roles: ["gestor"] },
+]
+
 const NAV_IA: { href: string; label: string; icon: any; roles: Role[] }[] = [
   { href: "/ai-agents", label: "IA Conversacional", icon: Bot, roles: ["gestor"] },
   { href: "/assistente", label: "Assistente Virtual", icon: MessagesSquare, roles: ["gestor"] },
@@ -151,6 +155,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!loading && !user) router.replace("/login")
   }, [loading, user, router])
 
+  // Atendente de Relações Públicas só usa o próprio setor (e o perfil): qualquer outra rota volta para ele.
+  useEffect(() => {
+    if (!loading && user && isRelacoesPublicas(user.role) && !pathname.startsWith("/relacoes-publicas") && !pathname.startsWith("/perfil")) {
+      router.replace("/relacoes-publicas")
+    }
+  }, [loading, user, pathname, router])
+
   useEffect(() => setOpen(false), [pathname])
   useEffect(() => {
     if (pathname.startsWith("/locacao")) setSecLocacao(true)
@@ -171,6 +182,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const items = NAV.filter((n) => podeVendas(user.role) && canNivel(n.roles))
   const itemsLocacao = NAV_LOCACAO.filter((n) => podeLocacao(user.role) && canNivel(n.roles))
   const itemsAutomacoes = NAV_AUTOMACOES.filter((n) => isAdminRole(user.role))
+  const itemsRP = NAV_RP.filter(() => podeRelacoesPublicas(user.role))
   const itemsIA = NAV_IA.filter((n) => isGestorNivel(user.role))
   const items2 = NAV2.filter((n) => isAdminRole(user.role) && !isSomenteLeitura(user.role))
   // Gestor de módulo (ex.: gestor_locacao) vê Gestão de Acessos na seção do seu módulo
@@ -225,6 +237,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         )}
       </div>
       <nav className="flex flex-1 flex-col overflow-y-auto px-3">
+        {itemsRP.length > 0 && <div className="flex flex-col gap-0.5 pt-2">{renderItems(itemsRP)}</div>}
         {items.length > 0 && (
           <div>
             <button onClick={()=>setSecVendas(v=>!v)} className="flex w-full items-center justify-between px-3 pt-2 text-xs font-medium text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground">

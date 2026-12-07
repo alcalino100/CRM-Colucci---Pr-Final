@@ -2,9 +2,9 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { KanbanSquare, Inbox, UserPlus, Zap, Menu, CalendarDays, Archive, UserCircle } from "lucide-react"
+import { KanbanSquare, Inbox, UserPlus, Zap, Menu, CalendarDays, Archive, UserCircle, HeartHandshake } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
-import { isGestorNivel } from "@/lib/roles"
+import { isGestorNivel, isRelacoesPublicas } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
 export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
@@ -12,7 +12,12 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { user } = useAuth()
   const isGestor = user?.role ? isGestorNivel(user.role) : false
 
-  const items = isGestor
+  const items = isRelacoesPublicas(user?.role)
+    ? [
+        { href: "/relacoes-publicas", label: "Atendimento", icon: HeartHandshake },
+        { href: "/perfil", label: "Perfil", icon: UserCircle },
+      ]
+    : isGestor
     ? [
         { href: "/painel-corretor", label: "Kanban", icon: KanbanSquare },
         { href: "/inbox", label: "Inbox", icon: Inbox },

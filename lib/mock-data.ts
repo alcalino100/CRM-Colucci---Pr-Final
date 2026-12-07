@@ -7,6 +7,7 @@ export type Role =
   | "corretor_locacao" // somente Locação
   | "gestor_locacao" // somente Locação (nível gestor)
   | "visitante" // modo apresentação (somente leitura, vê tudo)
+  | "relacoes_publicas" // setor Relações Públicas: só o canal oficial (Inbox, protocolos, resumos, disparos)
 export type Modulo = "vendas" | "locacao"
 export type LeadStatus =
   | "novo"

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
-import { exigirGestor, negarAcesso } from "@/lib/auth/sessao"
+import { exigirRelacoesPublicas, negarAcesso } from "@/lib/auth/sessao"
 import { parseBody } from "@/lib/api/validate"
+import { instanciaPermitidaParaRole } from "@/lib/roles"
 import { normalizePhone } from "@/lib/labels"
 import { db } from "@/lib/ai/inbox-common"
 import { agenteParaInstancia } from "@/lib/ai/inbox-resolution"
@@ -19,11 +20,12 @@ const Corpo = z.object({ instanceName: z.string().min(1).max(80), telefone: z.st
  * (e do Assistente Virtual quando o canal oficial está nesse modo). Sem isso a IA só atende leads aptos.
  */
 export async function POST(request: Request) {
-  const auth = exigirGestor(request)
+  const auth = exigirRelacoesPublicas(request)
   if (!auth.ok) return negarAcesso(auth)
   const parsed = await parseBody(request, Corpo)
   if (!parsed.success) return parsed.response
   const { instanceName } = parsed.data
+  if (!instanciaPermitidaParaRole(auth.sessao.role, instanceName)) return NextResponse.json({ ok: false, erro: "Seu perfil só acessa o canal oficial de Relações Públicas." }, { status: 403 })
   const numero = parsed.data.telefone.replace(/\D/g, "")
   if (numero.length < 10) return NextResponse.json({ ok: false, erro: "Telefone inválido." }, { status: 400 })
 

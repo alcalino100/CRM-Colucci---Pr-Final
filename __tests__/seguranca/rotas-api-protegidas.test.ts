@@ -10,7 +10,7 @@ import path from "path"
 const RAIZ = path.resolve(__dirname, "../../app/api")
 
 const PROTECOES = [
-  "exigirGestor(", "exigirSessao(", "exigirServicoOuSessao(", "exigirServicoOuGestor(", "exigirSessaoLeituraGestorEscrita(",
+  "exigirGestor(", "exigirSessao(", "exigirServicoOuSessao(", "exigirServicoOuGestor(", "exigirSessaoLeituraGestorEscrita(", "exigirRelacoesPublicas(", "exigirSessaoNaInstancia(",
   "CRON_SECRET", "WEBHOOK_SECRET", "verifyMetaSignature", "hub.verify_token", "x-hub-signature",
 ]
 

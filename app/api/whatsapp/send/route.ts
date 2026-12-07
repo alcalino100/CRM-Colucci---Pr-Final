@@ -1,3 +1,4 @@
+import { instanciaPermitidaParaRole } from "@/lib/roles"
 import { NextResponse } from "next/server"
 import { onlyDigits, sendWhatsAppText } from "@/lib/whatsapp/server"
 import { ehCanalOficial, phoneNumberIdDoCanal } from "@/lib/whatsapp-oficial/config"
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
   if (!instanceName || !telefone || (!texto && !body.modelo?.nome)) {
     return NextResponse.json({ ok: false, erro: "instanceName, telefone e texto são obrigatórios." }, { status: 400 })
   }
+  if (!instanciaPermitidaParaRole(auth.sessao.role, instanceName)) return NextResponse.json({ ok: false, erro: "Seu perfil só acessa o canal oficial de Relações Públicas." }, { status: 403 })
 
   // Canal da API oficial (Meta): texto livre só dentro da janela de 24h; fora dela, só modelo aprovado.
   if (ehCanalOficial(instanceName)) {

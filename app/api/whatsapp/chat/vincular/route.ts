@@ -1,3 +1,4 @@
+import { instanciaPermitidaParaRole } from "@/lib/roles"
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   }
 
   const instanceName = String(body.instanceName ?? "").trim()
+  if (!instanciaPermitidaParaRole(auth.sessao.role, instanceName)) return NextResponse.json({ ok: false, erro: "Seu perfil só acessa o canal oficial de Relações Públicas." }, { status: 403 })
   const telefone = String(body.telefone ?? "").trim()
   const leadId = String(body.leadId ?? "").trim()
   const unlink = body.unlink === true

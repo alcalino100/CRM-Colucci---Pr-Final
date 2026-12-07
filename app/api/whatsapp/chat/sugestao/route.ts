@@ -12,6 +12,7 @@ export async function GET(request: Request) {
   const auth = exigirSessao(request)
   if (!auth.ok) return negarAcesso(auth)
 
+  if (auth.sessao.role === "relacoes_publicas") return NextResponse.json({ ok: false, erro: "Seu perfil não acessa sugestões das IAs de vendas." }, { status: 403 })
   const telefone = new URL(request.url).searchParams.get("telefone")?.replace(/\D/g, "") ?? ""
   if (!telefone) return NextResponse.json({ ok: false, erro: "telefone é obrigatório." }, { status: 400 })
   try {
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
   const auth = exigirSessao(request)
   if (!auth.ok) return negarAcesso(auth)
 
+  if (auth.sessao.role === "relacoes_publicas") return NextResponse.json({ ok: false, erro: "Seu perfil não acessa sugestões das IAs de vendas." }, { status: 403 })
   let body: { action?: string; telefone?: string; instanceName?: string; texto?: string; leadId?: string | null }
   try {
     body = await request.json()

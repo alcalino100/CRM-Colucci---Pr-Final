@@ -1,3 +1,4 @@
+import { instanciaPermitidaParaRole } from "@/lib/roles"
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
@@ -19,6 +20,7 @@ export async function GET(request: Request) {
   if (!instanceName || (!leadId && !telefone)) {
     return NextResponse.json({ error: "instanceName e leadId (ou telefone) são obrigatórios." }, { status: 400 })
   }
+  if (!instanciaPermitidaParaRole(auth.sessao.role, instanceName)) return NextResponse.json({ error: "Seu perfil só acessa o canal oficial de Relações Públicas." }, { status: 403 })
 
   const montar = (colunas: string) => {
     let q = wsupabase.from("whatsapp_mensagens").select(colunas).eq("instance_name", instanceName).order("criado_em", { ascending: true }).limit(1000)

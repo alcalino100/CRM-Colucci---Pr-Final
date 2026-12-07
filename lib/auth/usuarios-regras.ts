@@ -1,4 +1,4 @@
-import { isMaster, modulosRole, podeGerenciarEquipe, ROLE_LIST } from "@/lib/roles"
+import { isAdminRole, isMaster, modulosRole, podeGerenciarEquipe, ROLE_LIST } from "@/lib/roles"
 import type { Modulo, Role } from "@/lib/mock-data"
 
 /**
@@ -17,6 +17,7 @@ export function rolesAtribuiveis(ator: Role): Role[] {
     if (r === "corretor" || r === "gestor") return tem("vendas") && tem("locacao")
     if (r === "corretor_vendas" || r === "gestor_vendas") return tem("vendas")
     if (r === "corretor_locacao" || r === "gestor_locacao") return tem("locacao")
+    if (r === "relacoes_publicas") return isAdminRole(ator) // só Gestor (legado) e Master criam o atendente do setor
     return false // "visitante" não é atribuído por esta tela
   })
 }
