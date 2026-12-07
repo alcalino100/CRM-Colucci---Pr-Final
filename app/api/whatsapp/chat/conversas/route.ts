@@ -112,7 +112,7 @@ export async function GET(request: Request) {
       status: c.leadId ? (nomes[c.leadId]?.status ?? null) : null,
       tags: c.leadId ? (nomes[c.leadId]?.tags ?? []) : [],
       iaRespondendo: iaAtiva[c.telefone] ?? false,
-      ia: elegibilidadeIA(c.telefone, c.leadId ? nomes[c.leadId] : undefined, iaAtiva[c.telefone] ?? false, regrasAgente),
+      ia: elegibilidadeIA(c.telefone, c.leadId ? nomes[c.leadId] : undefined, iaAtiva[c.telefone] ?? instanceName.startsWith("oficial:"), regrasAgente, instanceName.startsWith("oficial:")),
     }))
     .sort((a, b) => (a.ultimaEm < b.ultimaEm ? 1 : -1))
 
@@ -126,11 +126,17 @@ function elegibilidadeIA(
   lead: { status: string; origem: string; tags: string[] } | undefined,
   iaLigadaNoContato: boolean,
   regras: ReturnType<typeof getRules> | null,
+  abertoATodos = false,
 ): { responde: boolean; motivo: string } {
   if (!regras) return { responde: false, motivo: "sem IA vinculada a esta instância" }
   const teste = (regras.target.numeroTeste || []).some((n) => normTel(n) === normTel(telefone) || normalizePhone(String(n)) === normalizePhone(telefone))
   if (ehBloqueado(telefone) && !teste) return { responde: false, motivo: "número interno (bloqueado)" }
   if (teste) return { responde: true, motivo: "número de teste" }
+  // Canal da API oficial (número público): a IA atende qualquer pessoa, salvo conversa pausada ou lead em status bloqueado.
+  if (abertoATodos) {
+    if (lead?.status && regras.target.statusBloqueados.map((v) => v.toLowerCase().trim()).includes(String(lead.status).toLowerCase().trim())) return { responde: false, motivo: `status "${lead.status}" bloqueado` }
+    return iaLigadaNoContato ? { responde: true, motivo: "canal aberto a qualquer pessoa" } : { responde: false, motivo: "IA pausada neste contato" }
+  }
   if (!lead) return { responde: false, motivo: "sem lead vinculado" }
   const norm = (v: string) => v.toLowerCase().trim()
   if (regras.target.origensPermitidas.length && !regras.target.origensPermitidas.some((o) => norm(o) === norm(String(lead.origem || "")))) {

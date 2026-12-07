@@ -90,11 +90,18 @@ describe("atendimento automático por modo do canal", () => {
     expect(assistente).toHaveBeenCalledWith(expect.objectContaining({ instanceName: "oficial:PN1", telefone: "5518", texto: "oi" }))
     expect(patricia).not.toHaveBeenCalled()
   })
-  it("ia: aciona a IA conversacional com o lead", async () => {
+  it("ia: o Assistente Virtual tem a vez; se não assumir, a IA conversacional responde", async () => {
+    state.canal = { ativo: true, modo: "ia" }
+    assistente.mockResolvedValueOnce(false)
+    await registrarMensagemRecebida(ev())
+    expect(assistente).toHaveBeenCalled()
+    expect(patricia).toHaveBeenCalledWith(expect.objectContaining({ instanceName: "oficial:PN1", leadId: "lead-1" }))
+  })
+  it("ia: se o Assistente Virtual assumiu, a IA conversacional não responde", async () => {
     state.canal = { ativo: true, modo: "ia" }
     await registrarMensagemRecebida(ev())
-    expect(patricia).toHaveBeenCalledWith(expect.objectContaining({ instanceName: "oficial:PN1", leadId: "lead-1" }))
-    expect(assistente).not.toHaveBeenCalled()
+    expect(assistente).toHaveBeenCalled()
+    expect(patricia).not.toHaveBeenCalled()
   })
   it("mensagem de TESTE nunca aciona IA/assistente, mesmo em modo automático", async () => {
     state.canal = { ativo: true, modo: "assistente" }

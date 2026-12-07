@@ -131,7 +131,10 @@ export async function handlePatriciaInbound({
     } else if (!isTestNumber) {
       lead = await acharLeadVinculado(telefone, instanceName)
     }
-    if (!isTestNumber && !leadAptoParaResposta(rules, lead)) {
+    // Canal da API oficial é o número público: atende qualquer pessoa (a IA só fica de fora se a conversa
+    // estiver pausada ou o lead estiver em status bloqueado — verificados abaixo).
+    const abertoATodos = !!instanceName?.startsWith("oficial:")
+    if (!isTestNumber && !abertoATodos && !leadAptoParaResposta(rules, lead)) {
       if (auditar && !lead) {
         await logIaDiagnostico({
           telefone,
