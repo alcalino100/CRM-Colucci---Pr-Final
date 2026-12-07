@@ -16,7 +16,7 @@ vi.mock("@/lib/whatsapp/server", () => {
   return { wsupabase: { from: () => q } }
 })
 vi.mock("@/lib/auth/sessao", () => ({ exigirGestor: () => ({ ok: true, sessao: { id: "u", role: "gestor", exp: 0 } }), negarAcesso: () => new Response("", { status: 401 }) }))
-vi.mock("@/lib/whatsapp-oficial/client", () => ({ criarModelo: (...a: unknown[]) => criar(...a), excluirModelo: vi.fn(async () => ({ ok: true })), listarModelos: vi.fn(async () => ({ ok: true, modelos: [] })), consultarNumero: (...a: unknown[]) => consultar(...a) }))
+vi.mock("@/lib/whatsapp-oficial/client", () => ({ criarModelo: (...a: unknown[]) => criar(...a), excluirModelo: vi.fn(async () => ({ ok: true })), listarModelos: vi.fn(async () => ({ ok: true, modelos: [] })), consultarNumero: (...a: unknown[]) => consultar(...a), garantirAssinaturaDoApp: vi.fn(async () => ({ ok: true, jaAssinado: true })) }))
 
 import { PATCH, DELETE } from "@/app/api/whatsapp/oficial/canais/route"
 import { POST as criarModelo } from "@/app/api/whatsapp/oficial/modelos/gerenciar/route"
