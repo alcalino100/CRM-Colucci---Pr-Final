@@ -2,19 +2,24 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { BarChart3, Bot, FileText, Inbox, ListChecks, Send, Settings2 } from "lucide-react"
+import { BarChart3, Bot, FileText, Inbox, ListChecks, Megaphone, NotebookText, Send, Settings2 } from "lucide-react"
 import { RequireRelacoesPublicas } from "@/components/RequireRelacoesPublicas"
 import { PageHeading } from "@/components/ui/page-heading"
 import { InboxClient } from "@/components/inbox/InboxClient"
 import { Atendimentos } from "@/components/assistente/Atendimentos"
 import { Indicadores } from "@/components/assistente/Indicadores"
 import { Configuracoes } from "@/components/assistente/Configuracoes"
+import { Resumos } from "@/components/relacoes-publicas/Resumos"
+import { Disparos } from "@/components/relacoes-publicas/Disparos"
+import { useInboxStore } from "@/lib/inbox-store"
 import { useAuth } from "@/lib/auth-context"
 import { isGestorNivel } from "@/lib/roles"
 
 const ABAS = [
   { id: "atendimento", rotulo: "Atendimento", icone: Inbox, gestor: false },
+  { id: "resumos", rotulo: "Resumos", icone: NotebookText, gestor: false },
   { id: "protocolos", rotulo: "Protocolos", icone: ListChecks, gestor: false },
+  { id: "disparos", rotulo: "Disparos", icone: Megaphone, gestor: false },
   { id: "indicadores", rotulo: "Indicadores", icone: BarChart3, gestor: false },
   { id: "configuracao", rotulo: "IA e configuração", icone: Settings2, gestor: true },
 ] as const
@@ -34,6 +39,12 @@ export default function RelacoesPublicasPage() {
   const { user } = useAuth()
   const gestor = !!user && isGestorNivel(user.role)
   const [aba, setAba] = useState<AbaId>("atendimento")
+  const abrirConversa = ({ id, instanceName }: { id: string; instanceName: string }) => {
+    const st = useInboxStore.getState()
+    st.setInstancia(instanceName)
+    st.setSelected(id)
+    setAba("atendimento")
+  }
   const abas = ABAS.filter((a) => !a.gestor || gestor)
   return (
     <RequireRelacoesPublicas>
@@ -49,6 +60,8 @@ export default function RelacoesPublicasPage() {
         </div>
 
         {aba === "atendimento" && <InboxClient somenteOficial />}
+        {aba === "resumos" && <Resumos onAbrir={abrirConversa} />}
+        {aba === "disparos" && <Disparos />}
         {aba === "protocolos" && <Atendimentos />}
         {aba === "indicadores" && <Indicadores />}
         {aba === "configuracao" && gestor && (
