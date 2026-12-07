@@ -148,33 +148,39 @@ export async function generateEmbedding(text: string): Promise<EmbeddingOut> {
 // (KBs reais são pequenas; evita RPC/SQL custom e funciona em qualquer dim).
 // ---------------------------------------------------------------------------
 
-export async function searchKBSemantic(kb_id: string, query: string, limit = 3): Promise<ChunkHit[]> {
+/**
+ * Busca no banco (função match_kb_chunks, usa o índice vetorial). Devolve null quando a busca em si falhou
+ * (sem chave de embedding, erro de rede) — diferente de [] ("buscou e nada é parecido o bastante").
+ */
+export async function buscarKBSemantico(kb_id: string, query: string, limit = 3, minimo = 0.5): Promise<ChunkHit[] | null> {
   if (!kb_id || !query.trim()) return []
   const q = await generateEmbedding(query).catch(() => null)
-  if (!q || !q.vector.length) return []
+  if (!q || !q.vector.length) return null
 
+  // Caminho principal: o banco faz a comparação (só para vetores de 1536 dimensões, o padrão da coluna).
+  if (q.dim === 1536) {
+    const { data, error } = await db().rpc("match_kb_chunks", { p_kb_id: kb_id, p_query: JSON.stringify(q.vector), p_limit: Math.max(1, limit), p_min: minimo })
+    if (!error) return ((data ?? []) as ChunkHit[]).map((r) => ({ chunk_text: r.chunk_text, similarity: Number(r.similarity), document_id: r.document_id }))
+  }
+
+  // Reserva (função ausente ou dimensão diferente): cosseno em JS sobre os chunks da KB.
   const { data: docs } = await db().from("documents").select("id").eq("knowledge_base_id", kb_id).limit(200)
   const docIds = (docs ?? []).map((d: { id: string }) => d.id)
   if (!docIds.length) return []
-
-  const { data: rows } = await db()
-    .from("document_embeddings")
-    .select("document_id,chunk_text,embedding")
-    .in("document_id", docIds)
-    .limit(500)
+  const { data: rows } = await db().from("document_embeddings").select("document_id,chunk_text,embedding").in("document_id", docIds).limit(500)
   const scored: ChunkHit[] = []
   for (const r of (rows ?? []) as { document_id: string; chunk_text: string; embedding: unknown }[]) {
-    const vec = Array.isArray(r.embedding)
-      ? (r.embedding as number[])
-      : typeof r.embedding === "string"
-        ? (JSON.parse(r.embedding) as number[])
-        : []
+    const vec = Array.isArray(r.embedding) ? (r.embedding as number[]) : typeof r.embedding === "string" ? (JSON.parse(r.embedding) as number[]) : []
     if (vec.length !== q.dim) continue
     const sim = cosineSimilarity(q.vector, vec)
-    if (sim >= 0.5) scored.push({ chunk_text: r.chunk_text, similarity: sim, document_id: r.document_id })
+    if (sim >= minimo) scored.push({ chunk_text: r.chunk_text, similarity: sim, document_id: r.document_id })
   }
   scored.sort((a, b) => b.similarity - a.similarity)
   return scored.slice(0, Math.max(1, limit))
+}
+
+export async function searchKBSemantic(kb_id: string, query: string, limit = 3): Promise<ChunkHit[]> {
+  return (await buscarKBSemantico(kb_id, query, limit)) ?? []
 }
 
 // Indexa (ou reindexa) um documento: chunk + embedding + contagem.

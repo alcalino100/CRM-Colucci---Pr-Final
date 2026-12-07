@@ -48,12 +48,14 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
     const MAX_CONTEXT_CHARS = 60_000  // teto seguro por chamada (~15k tokens)
     const capPart = (s: string)=> String(s||"").slice(0, MAX_CONTEXT_CHARS)
     let docParts: string[] = []
+    // buscou === true: a busca funcionou; se nada é parecido o bastante, NÃO injeta trechos aleatórios (só atrapalham e custam tokens).
+    let buscou = false
     try {
-      const { searchKBSemantic } = await import("./ragSearch")
-      const hits = await searchKBSemantic(kb.id, userMessage, 3)
-      docParts = hits.map(h => capPart(h.chunk_text))
+      const { buscarKBSemantico } = await import("./ragSearch")
+      const hits = await buscarKBSemantico(kb.id, userMessage, 3)
+      if(hits){ buscou = true; docParts = hits.map(h => capPart(h.chunk_text)) }
     } catch { /* fallback abaixo */ }
-    if(!docParts.length){
+    if(!docParts.length && !buscou){
       // Fallback correto: usa os chunks já indexados em document_embeddings
       // (cortados em ~500 chars na indexação), nunca o documento bruto.
       const { data: docs } = await db().from("documents").select("id").eq("knowledge_base_id", kb.id).order("created_at", { ascending: true }).limit(3)
