@@ -48,6 +48,7 @@ export function ConversaView(){
   const [carregandoReal, setCarregandoReal] = useState(false)
   const [recarga, setRecarga] = useState(0)
   const [modeloAberto, setModeloAberto] = useState(false)
+  const [ativandoIa, setAtivandoIa] = useState(false)
   const threadRef = useRef<HTMLDivElement>(null)
   const conv = conversas.find((c: any) => c.id === selectedId) || null
   const thread = selectedId ? (mensagens[selectedId] || []) : []
@@ -153,6 +154,22 @@ export function ConversaView(){
     }
   }
 
+  // Liga a IA para este contato (número entra na lista de atendidos do agente da instância).
+  const ativarIa = async () => {
+    if(!conv) return
+    setAtivandoIa(true)
+    try{
+      const r = await fetch("/api/ai/ativar-contato", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ instanceName: instanciaSelecionada, telefone: (conv as any).telefone }) })
+      const j = await r.json().catch(()=>({}))
+      if(!r.ok || !j.ok) throw new Error(j.erro || "Não foi possível ativar a IA")
+      const st = useInboxStore.getState() as any
+      st.setConversas(st.conversas.map((c: any) => c.id === conv.id ? { ...c, ia: { responde: true, motivo: "número liberado para a IA" } } : c))
+      toast("Pronto! A IA vai responder as próximas mensagens deste contato.")
+    }catch(e:any){
+      toast(e.message || "Erro ao ativar a IA", "error")
+    }finally{ setAtivandoIa(false) }
+  }
+
   // API oficial: texto livre só até 24h depois da última mensagem do cliente.
   const oficial = ehCanalOficial(instanciaSelecionada)
   const ultimaDoCliente = [...thread].reverse().find((m: any) => m.sender === "lead")?.timestamp as string | undefined
@@ -161,7 +178,7 @@ export function ConversaView(){
   const aoDigitar = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); void handleEnviar() }
   }
-  const statusTexto = String(conv.status).replace("_"," ")
+  const statusTexto = ({ aguardando_resposta: "aguardando resposta", respondido: "respondido", em_follow_up: "em acompanhamento", escalated: "com a equipe" } as Record<string,string>)[String(conv.status)] ?? String(conv.status).replace("_"," ")
   // Agrupa por dia para os separadores
   let diaAnterior = ""
 
@@ -180,19 +197,33 @@ export function ConversaView(){
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <button onClick={()=>assumirConversa(conv.id)} className="rounded-full bg-[#00a884] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#008f72]">Assumir conversa</button>
-          <button onClick={()=>{
+          <button onClick={()=>assumirConversa(conv.id)} title="A IA para de responder e a conversa fica com você" className="rounded-full bg-[#00a884] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#008f72]">Assumir conversa</button>
+          {conv.followUpAtivo && <button onClick={()=>{
             cancelarFollowUp(conv.id)
             const el = document.getElementById(`banner-${conv.id}`)
             if(el){ el.classList.add("bg-red-500/20"); setTimeout(()=>el.classList.remove("bg-red-500/20"),100)}
-          }} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10">Cancelar follow-up</button>
-          <button onClick={()=>marcarRespondido(conv.id)} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10">Marcar respondido</button>
+          }} title="Para as mensagens automáticas de acompanhamento" className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10">Parar acompanhamento</button>}
+          <button onClick={()=>marcarRespondido(conv.id)} title="Tira a conversa da fila de aguardando resposta" className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10">Marcar como resolvida</button>
         </div>
       </div>
 
       {(conv as any).status==="escalated" && (
         <div className="bg-red-100 px-3 py-2 text-xs text-red-800 dark:bg-red-950/60 dark:text-red-300">🚨 Escalado para humano — IA pausada. Assuma a conversa.</div>
       )}
+      {(() => {
+        const ia = (conv as any).ia as { responde: boolean; motivo: string } | undefined
+        if(!ia || (conv as any).status==="escalated") return null
+        if(ia.responde) return <div className="bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">🤖 A IA está atendendo esta conversa. Se você escrever aqui, ela para e deixa com você.</div>
+        const m = ia.motivo || ""
+        const liberavel = /sem lead|origem|tag exigida|sem IA vinculada/i.test(m) && !/sem IA vinculada/i.test(m)
+        const explicacao = /sem lead/i.test(m) ? "este número ainda não é um lead cadastrado" : /origem/i.test(m) ? "este contato é de uma origem que a IA não atende" : /pausada/i.test(m) ? "a IA foi pausada nesta conversa" : /bloqueado/i.test(m) ? "este número está bloqueado" : /sem IA vinculada/i.test(m) ? "nenhuma IA está ligada a este número de WhatsApp" : m
+        return (
+          <div className="flex flex-wrap items-center gap-2 bg-slate-100 px-3 py-1.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="min-w-0 flex-1">A IA não vai responder: {explicacao}.</span>
+            {liberavel && <button type="button" disabled={ativandoIa} onClick={()=>void ativarIa()} className="shrink-0 rounded-full bg-[#00a884] px-3 py-1 text-xs font-semibold text-white hover:bg-[#008f72] disabled:opacity-50">{ativandoIa ? "Ativando…" : "Ativar IA para este contato"}</button>}
+          </div>
+        )
+      })()}
       {conv.followUpAtivo && (
         <div id={`banner-${conv.id}`} className="bg-amber-100 px-3 py-2 text-xs text-amber-900 transition-colors dark:bg-amber-950/60 dark:text-amber-300">
           🤖 Follow-up automático ativo — próxima tentativa em {proximaEm(conv.proximaTentativaISO)} · {conv.tentativasRestantes} tentativas restantes
