@@ -91,7 +91,14 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
 
   if(!apiKey) throw new Error(`API key não configurada para ${provider}`)
 
-  const model = (ai as any).model_name || (provider==="gemini" ? "gemini-2.5-flash" : provider==="claude" ? CLAUDE_MODELO_PADRAO : "gpt-4o-mini")
+  let model = (ai as any).model_name || (provider==="gemini" ? "gemini-2.5-flash" : provider==="claude" ? CLAUDE_MODELO_PADRAO : "gpt-4o-mini")
+  // Teto mensal de gasto atingido: segue atendendo, mas com o modelo menor (mais barato).
+  if(provider==="claude"){
+    try{
+      const { tetoMensalAtingido, MODELO_ECONOMICO_CLAUDE } = await import("./limites")
+      if(await tetoMensalAtingido()) model = MODELO_ECONOMICO_CLAUDE
+    }catch{ /* sem teto, segue com o modelo do agente */ }
+  }
   const endpoint = (ai as any).api_endpoint || ""
 
   // Gemini: tenta o modelo configurado diretamente com fallback inteligente (economiza ~1s por resposta sem listar modelos a cada msg)

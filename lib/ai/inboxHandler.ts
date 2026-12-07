@@ -32,6 +32,7 @@ import {
 import { responderConversaIa, dispararRespostaIA } from "./inbox-responder"
 import { saudarLeadCTWA } from "./inbox-saudacao"
 import { pausarIaMensagemManual } from "./inbox-pause"
+import { isBlocked } from "@/lib/whatsapp-webhook/contact-filters"
 
 // Re-exports para manter compatibilidade com todos os importadores existentes
 export {
@@ -136,6 +137,11 @@ export async function handlePatriciaInbound({
     // Canal da API oficial é o número público: atende qualquer pessoa (a IA só fica de fora se a conversa
     // estiver pausada ou o lead estiver em status bloqueado — verificados abaixo).
     const abertoATodos = !!instanceName?.startsWith("oficial:")
+    // Números internos (equipe, parentes) nunca são atendidos pela IA no número público.
+    if (abertoATodos && !isTestNumber && isBlocked(telefone)) {
+      await logIaDiagnostico({ telefone, instanceName, evento: "ia_sem_resposta", titulo: "Sem resposta: número interno bloqueado", descricao: `${telefone} está na lista de números internos bloqueados (lib/telefones-bloqueados.ts).` })
+      return
+    }
     if (!isTestNumber && !abertoATodos && !leadAptoParaResposta(rules, lead)) {
       if (auditar && !lead) {
         await logIaDiagnostico({
@@ -254,6 +260,17 @@ export async function handlePatriciaInbound({
         })
       }
       return
+    }
+
+    // 5a) Número público (canal oficial): limite por contato — robô/spam não gera custo ilimitado.
+    if (abertoATodos && !isTestNumber) {
+      const { contarRespostasDaIa, avaliarLimiteContato } = await import("./limites")
+      const uso = await contarRespostasDaIa(convId).catch(() => ({ hora: 0, dia: 0 }))
+      const lim = avaliarLimiteContato(uso.hora, uso.dia)
+      if (lim.bloqueado) {
+        await logIaDiagnostico({ telefone, instanceName, leadId: leadIdEfetivo, evento: "ia_sem_resposta", titulo: "Sem resposta: limite de respostas por contato", descricao: `${lim.motivo}. A conversa continua no Inbox para atendimento humano.` })
+        return
+      }
     }
 
     // 5b) Auto-pausa por inatividade: conta a partir da última mensagem DO LEAD
