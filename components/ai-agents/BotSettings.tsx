@@ -18,6 +18,12 @@ export function BotSettings({ id }: { id: string }){
 
   useEffect(()=>{ setLocal(agent) }, [agent?.id])
 
+  // Canais da API oficial (Cloud API) também podem ser a instância deste agente.
+  const [oficiais, setOficiais] = useState<{id:string; nome:string; phone_number_id:string}[]>([])
+  useEffect(()=>{
+    fetch("/api/whatsapp/oficial/canais").then(r=>r.json()).then(j=>{ if(j?.ok) setOficiais((j.canais||[]).filter((c:any)=>c.ativo!==false)) }).catch(()=>{})
+  }, [])
+
   if(!agent || !local) return null
 
   const save = async (section: string, patch: any)=>{
@@ -110,6 +116,7 @@ export function BotSettings({ id }: { id: string }){
                 <option value="daline-fba44ec9">Daline — daline-fba44ec9</option>
                 <option value="abraao-d2c80ddf">Abraão — abraao-d2c80ddf</option>
                 <option value="levi-284b8246">Levi — levi-284b8246</option>
+                {oficiais.map(c=> <option key={c.id} value={`oficial:${c.phone_number_id}`}>{c.nome} — API oficial</option>)}
               </Select><p className="text-xs text-muted-foreground">IA só responde nesta instância. Para testar com sua namorada (+5518981729340) selecione `Guilherme` e salve.</p></div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -122,7 +129,17 @@ export function BotSettings({ id }: { id: string }){
               </label>
             ))}
           </div>
-          <div className="flex justify-end"><Button onClick={()=>save("Canais", {waitTimeMs: local.waitTimeMs, messageCap: local.messageCap, testInstance: (local as any).testInstance, channels: local.channels})} disabled={saving==="Canais"} className="gap-2"><Save className="size-4" /> Salvar Canais</Button></div>
+          <div className="flex justify-end"><Button onClick={async()=>{
+            const inst: string = (local as any).testInstance || ""
+            const canal = oficiais.find(c=>`oficial:${c.phone_number_id}`===inst)
+            if(canal){
+              // Canal oficial: coloca o canal no modo "IA" apontando para este agente (e vincula na lista do agente).
+              const r = await fetch("/api/whatsapp/oficial/canais", { method:"PATCH", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ id: canal.id, modo:"ia", aiAgentId: id }) })
+              const j = await r.json().catch(()=>({}))
+              if(!r.ok || j?.ok===false){ toast(j?.erro || "Não foi possível vincular o canal oficial", "error"); return }
+            }
+            await save("Canais", {waitTimeMs: local.waitTimeMs, messageCap: local.messageCap, testInstance: inst, channels: local.channels})
+          }} disabled={saving==="Canais"} className="gap-2"><Save className="size-4" /> Salvar Canais</Button></div>
         </CardContent>
       </Card>
 
