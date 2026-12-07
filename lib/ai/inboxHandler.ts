@@ -102,7 +102,8 @@ export async function handlePatriciaInbound({
     }
 
     // 2) QUANDO: se houve horário configurado e fora do expediente, não responde agora
-    if (!isTestNumber && !dentroDoHorario(rules)) {
+    // Canal oficial (número público, IA informativa) atende 24h: o horário do agente vale só para os demais canais.
+    if (!isTestNumber && !instanceName?.startsWith("oficial:") && !dentroDoHorario(rules)) {
       if (auditar) await logIaDiagnostico({ telefone, instanceName, evento: "ia_sem_resposta", titulo: "Sem resposta: fora do horário do agente", descricao: `Agente "${agente.name}" só responde ${rules.schedule.start}–${rules.schedule.end} nos dias configurados. Ajuste em Regras › Quando.` })
       return
     }

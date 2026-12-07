@@ -120,3 +120,15 @@ describe("atendimento automático por modo do canal", () => {
     expect(inserts).toHaveLength(0); expect(assistente).not.toHaveBeenCalled()
   })
 })
+
+describe("processamento em segundo plano", () => {
+  beforeEach(() => { vi.clearAllMocks(); state.ultimaEntrada = null; state.jaExiste = null; inserts.length = 0; state.canal = { ativo: true, modo: "ia" } })
+  it("com agendador, só enfileira: a IA não roda dentro do webhook", async () => {
+    const fila: (() => Promise<void>)[] = []
+    await registrarMensagemRecebida(ev({ wamid: "wamid.BG1" }) as any, (fn) => { fila.push(fn) })
+    expect(fila).toHaveLength(1)
+    expect(assistente).not.toHaveBeenCalled()
+    await fila[0]()
+    expect(assistente).toHaveBeenCalled()
+  })
+})

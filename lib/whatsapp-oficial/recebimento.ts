@@ -7,6 +7,7 @@ import { registrarStatusEntrega } from "@/lib/automation-services"
 import { logger } from "@/lib/logger"
 import { baixarMidiaOficial, marcarComoLida } from "./client"
 import { instanceDoCanal } from "./config"
+import { registrarEnvioOficial } from "./envio"
 import type { EventoMensagem, EventoStatus } from "./parse"
 
 // Tabela nova (fora dos tipos gerados do Supabase até regenerá-los).
@@ -52,24 +53,59 @@ async function armazenarMidia(instanceName: string, wamid: string, mediaId: stri
 }
 
 /** Aciona o atendimento automático conforme o modo do canal. Cada camada tem as próprias travas (ligado/números de teste/regra de ouro). */
-async function acionarAtendimentoAutomatico(canal: CanalInfo, ev: EventoMensagem, instanceName: string, corpo: string, leadId: string | null): Promise<void> {
-  if (canal.modo === "manual" || ehEventoDeTeste(ev.wamid) || !corpo.trim()) return
-  void marcarComoLida(ev.phoneNumberId, ev.wamid)
+/** Prazo para a IA responder antes de avisar o cliente (a função da Vercel morre aos 60s). */
+export const PRAZO_IA_MS = 48_000
+export const MSG_CONTINGENCIA = "Recebi sua mensagem! Nossa equipe vai te responder por aqui em instantes."
+
+async function atendimentoAutomatico(canal: CanalInfo, ev: EventoMensagem, instanceName: string, corpo: string, leadId: string | null): Promise<void> {
+  // Um fluxo só (igual ao da Evolution): o Assistente Virtual tem a primeira vez (boleto, informe, contrato, FAQ,
+  // só para quem ele pode atender); se não assumir, a IA Conversacional responde.
+  const { handleAssistenteInbound } = await import("@/lib/assistente/whatsapp")
+  const assumiu = await handleAssistenteInbound({ telefone: ev.telefone, texto: corpo, instanceName, mensagemId: ev.wamid }).catch(() => false)
+  if (assumiu) return
+  const { handlePatriciaInbound } = await import("@/lib/ai/inboxHandler")
+  await handlePatriciaInbound({ telefone: ev.telefone, texto: corpo, leadId: leadId ?? undefined, instanceName, mensagemId: ev.wamid })
+}
+
+/** Passou do prazo: se ninguém respondeu ainda, avisa o cliente e deixa o motivo no log. */
+async function contingenciaSeSemResposta(ev: EventoMensagem, instanceName: string): Promise<void> {
   try {
-    // Um fluxo só (igual ao da Evolution): o Assistente Virtual tem a primeira vez (boleto, informe, contrato, FAQ,
-    // só para quem ele pode atender); se não assumir, a IA Conversacional responde.
-    const { handleAssistenteInbound } = await import("@/lib/assistente/whatsapp")
-    const assumiu = await handleAssistenteInbound({ telefone: ev.telefone, texto: corpo, instanceName, mensagemId: ev.wamid }).catch(() => false)
-    if (assumiu) return
-    const { handlePatriciaInbound } = await import("@/lib/ai/inboxHandler")
-    await handlePatriciaInbound({ telefone: ev.telefone, texto: corpo, leadId: leadId ?? undefined, instanceName, mensagemId: ev.wamid })
+    const { data } = await wsupabase.from("whatsapp_mensagens").select("id").eq("instance_name", instanceName).eq("telefone", ev.telefone).eq("de_mim", true).gte("criado_em", ev.em).limit(1)
+    if ((data ?? []).length) return
+    const { enviarTextoPorCanalOficial } = await import("./despacho")
+    const r = await enviarTextoPorCanalOficial(instanceName, ev.telefone, MSG_CONTINGENCIA)
+    if (r.ok && r.keyId) await registrarEnvioOficial({ instanceName, telefone: ev.telefone, texto: MSG_CONTINGENCIA, wamid: r.keyId })
+    const { logIaDiagnostico } = await import("@/lib/ai/inbox-common")
+    await logIaDiagnostico({ telefone: ev.telefone, instanceName, evento: "ia_sem_resposta", titulo: "Sem resposta: IA passou do prazo", descricao: `A IA não respondeu em ${PRAZO_IA_MS / 1000}s${r.ok ? "; o cliente recebeu um aviso e a conversa segue no Inbox" : `; aviso ao cliente falhou: ${r.erro}`}.` })
   } catch (e) {
-    logger.error("[whatsapp-oficial] falha no atendimento automático", { modo: canal.modo, error: e instanceof Error ? e.message : String(e) })
+    logger.error("[whatsapp-oficial] falha na contingência", { error: e instanceof Error ? e.message : String(e) })
   }
 }
 
+async function acionarAtendimentoAutomatico(canal: CanalInfo, ev: EventoMensagem, instanceName: string, corpo: string, leadId: string | null, agendar?: Agendador): Promise<void> {
+  if (canal.modo === "manual" || ehEventoDeTeste(ev.wamid) || !corpo.trim()) return
+  void marcarComoLida(ev.phoneNumberId, ev.wamid)
+  const trabalho = async () => {
+    try {
+      let prazo: ReturnType<typeof setTimeout> | undefined
+      const estourou = new Promise<"prazo">((res) => { prazo = setTimeout(() => res("prazo"), PRAZO_IA_MS) })
+      const r = await Promise.race([atendimentoAutomatico(canal, ev, instanceName, corpo, leadId).then(() => "ok" as const), estourou])
+      if (prazo) clearTimeout(prazo)
+      if (r === "prazo") await contingenciaSeSemResposta(ev, instanceName)
+    } catch (e) {
+      logger.error("[whatsapp-oficial] falha no atendimento automático", { modo: canal.modo, error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  // Em produção o webhook responde 200 à Meta na hora e a IA roda em segundo plano (sem segurar a entrega).
+  if (agendar) agendar(trabalho)
+  else await trabalho()
+}
+
+/** Quem agenda trabalho para depois da resposta HTTP (next/server `after`). */
+export type Agendador = (fn: () => Promise<void>) => void
+
 /** Grava uma mensagem recebida. Idempotente pelo wamid (a Meta reentrega o mesmo evento em falhas). */
-export async function registrarMensagemRecebida(ev: EventoMensagem): Promise<void> {
+export async function registrarMensagemRecebida(ev: EventoMensagem, agendar?: Agendador): Promise<void> {
   const canal = await canalInfo(ev.phoneNumberId)
   if (!canal || !canal.ativo) {
     logger.warn("[whatsapp-oficial] mensagem de número não cadastrado/ativo ignorada", { phoneNumberId: ev.phoneNumberId })
@@ -116,7 +152,7 @@ export async function registrarMensagemRecebida(ev: EventoMensagem): Promise<voi
       }
     }
   }
-  await acionarAtendimentoAutomatico(canal, ev, instanceName, corpo, leadId)
+  await acionarAtendimentoAutomatico(canal, ev, instanceName, corpo, leadId, agendar)
 }
 
 /** Atualiza o status de entrega (enviada → entregue → lida | falhou) da mensagem enviada. */

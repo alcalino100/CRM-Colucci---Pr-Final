@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { logger } from "@/lib/logger"
 import { assinaturaValida } from "@/lib/whatsapp-oficial/assinatura"
 import { segredoApp, tokenVerificacao } from "@/lib/whatsapp-oficial/config"
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
         tipo: ev.tipo, phoneNumberId: ev.phoneNumberId, wamid: ev.wamid, assinaturaOk: true,
         resumo: ev.tipo === "mensagem" ? `${ev.telefone}: ${ev.midia ? `[${ev.midia.tipo}] ` : ""}${ev.corpo}` : `${ev.status}${ev.erro ? ` — ${ev.erro}` : ""}`,
       })
-      if (ev.tipo === "mensagem") await registrarMensagemRecebida(ev)
+      if (ev.tipo === "mensagem") await registrarMensagemRecebida(ev, (fn) => after(fn))
       else await registrarStatusOficial(ev)
     } catch (e) {
       logger.error("[whatsapp-oficial] falha ao processar evento", { tipo: ev.tipo, wamid: ev.wamid, error: e instanceof Error ? e.message : String(e) })
