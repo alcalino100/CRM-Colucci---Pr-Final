@@ -31,6 +31,13 @@ export async function POST(request: Request) {
       .update({ ai_responding: false })
       .eq("external_id", telefone)
     if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 })
+    // O Assistente também fica calado naquela conversa (antes só a IA conversacional era pausada).
+    if (body.instanceName) {
+      try {
+        const { repositorioSupabase } = await import("@/lib/assistente/repositorio-supabase")
+        await repositorioSupabase.marcarHumano(telefone, body.instanceName, new Date())
+      } catch { /* best-effort */ }
+    }
     // Handoff completo: a pausa manual transfere ao humano — resumo de qualificação,
     // etapa Atendimento Humano e aviso ao responsável (não só o flag).
     try {
@@ -83,6 +90,14 @@ export async function POST(request: Request) {
     .update({ ai_responding: true })
     .eq("external_id", telefone)
   if (error) return NextResponse.json({ ok: false, erro: error.message }, { status: 500 })
+
+  // Reabre o Assistente: encerra a conversa que ficou "humano" para a próxima mensagem começar limpa.
+  if (body.instanceName) {
+    try {
+      const { repositorioSupabase } = await import("@/lib/assistente/repositorio-supabase")
+      await repositorioSupabase.reiniciarConversas({ telefone }, new Date())
+    } catch { /* best-effort */ }
+  }
 
   // Dispara a resposta agora (não espera a próxima mensagem do lead).
   let aviso: string | null = null

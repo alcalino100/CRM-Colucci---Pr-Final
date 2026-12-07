@@ -5,7 +5,7 @@ import { ehCanalOficial, phoneNumberIdDoCanal } from "@/lib/whatsapp-oficial/con
 import { enviarModeloOficial, renderizarModelo } from "@/lib/whatsapp-oficial/client"
 import { enviarTextoPorCanalOficial } from "@/lib/whatsapp-oficial/despacho"
 import { MSG_JANELA_EXPIRADA } from "@/lib/whatsapp-oficial/janela"
-import { registrarEnvioOficial } from "@/lib/whatsapp-oficial/envio"
+import { aplicarHandoffHumanoOficial, registrarEnvioOficial } from "@/lib/whatsapp-oficial/envio"
 import { registrarEnvioManual } from "@/lib/whatsapp-webhook/registrar-envio"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
 
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       const r = await enviarModeloOficial(phoneNumberIdDoCanal(instanceName), telefone, body.modelo.nome, body.modelo.idioma || "pt_BR", body.modelo.variaveis ?? [])
       if (!r.ok) return NextResponse.json({ ok: false, erro: r.erro }, { status: 502 })
       await registrarEnvioOficial({ instanceName, telefone, texto: texto || renderizarModelo(body.modelo.corpo ?? `[modelo ${body.modelo.nome}]`, body.modelo.variaveis ?? []), wamid: r.wamid })
+      await aplicarHandoffHumanoOficial({ instanceName, telefone, texto: texto || body.modelo.corpo || "" })
       return NextResponse.json({ ok: true })
     }
     const r = await enviarTextoPorCanalOficial(instanceName, telefone, texto)
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, ...(expirou ? { codigo: "JANELA_EXPIRADA" } : {}), erro: r.erro }, { status: expirou ? 409 : 502 })
     }
     await registrarEnvioOficial({ instanceName, telefone, texto, wamid: r.keyId! })
+    await aplicarHandoffHumanoOficial({ instanceName, telefone, texto })
     return NextResponse.json({ ok: true })
   }
 
