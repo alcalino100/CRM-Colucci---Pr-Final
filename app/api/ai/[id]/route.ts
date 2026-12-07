@@ -69,6 +69,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{id:st
     if(body.handoffRules!==undefined) patch.handoff_rules = body.handoffRules
     if(body.isActive!==undefined) patch.is_active = body.isActive
     patch.updated_at = new Date().toISOString()
+    ;(await import("@/lib/ai/inbox-resolution")).limparCacheAgentes()
     const { data: existing } = await db().from("ai_agents").select("id").eq("id", id).maybeSingle()
     let data, error
     if(existing){

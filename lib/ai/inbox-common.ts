@@ -93,6 +93,8 @@ export async function registrarAnalytics(params: {
   tokens: number
   modelo: string
   semEscalacao: boolean
+  /** Custo real calculado a partir do uso (inclui cache). Sem ele, cai na estimativa por tokens. */
+  custoUsd?: number
 }): Promise<void> {
   try {
     await db()
@@ -104,7 +106,7 @@ export async function registrarAnalytics(params: {
         resolved_without_escalation: params.semEscalacao,
         response_time_ms: Math.round(params.ms),
         user_satisfaction: null,
-        api_cost_usd: Number(((params.tokens / 1000) * custoPor1k(params.modelo)).toFixed(6)),
+        api_cost_usd: params.custoUsd ?? Number(((params.tokens / 1000) * custoPor1k(params.modelo)).toFixed(6)),
         tokens_used: params.tokens,
       })
   } catch {

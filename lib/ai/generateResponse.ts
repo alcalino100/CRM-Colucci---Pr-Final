@@ -4,7 +4,7 @@ import { SUPABASE_SERVER_KEY } from "@/lib/supabase/server-key"
 import { decryptToken } from "@/lib/encryption"
 import { AI_AGENTS_COLUMNS } from "@/lib/supabase/projections"
 import OpenAI from "openai"
-import { chamarClaudeComFallback, CLAUDE_MODELO_PADRAO, CLAUDE_MODELOS_FALLBACK } from "./claude"
+import { chamarClaudeComFallback, custoClaudeUsd, CLAUDE_MODELO_PADRAO, CLAUDE_MODELOS_FALLBACK } from "./claude"
 
 let _aiDb: any = null
 function db(): any {
@@ -74,10 +74,15 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
     if(joined.trim()) context = "\n\n# CONTEXTO RELEVANTE:\n" + joined
   }
 
-  let systemPrompt = (ai.system_prompt || "") + context + "\n\n" + (ai.additional_instructions || "")
+  // Parte estável (cacheável) e parte variável (RAG + hora) separadas: o cache de prompt só funciona com prefixo idêntico.
+  let systemPrompt = (ai.system_prompt || "") + "\n\n" + (ai.additional_instructions || "")
   const brand = (ai as any).brand_voice || ""
   if(brand) systemPrompt += `\n\nTom de voz: ${brand}`
   if(regrasSuplementares) systemPrompt += `\n\n${regrasSuplementares}`
+  const horaAgora = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })
+  const variavel = `${context}\n\nHora atual (Brasília): ${horaAgora}.`.trim()
+  // Provedores sem cache de prompt recebem tudo junto.
+  const systemCompleto = systemPrompt + "\n\n" + variavel
 
   let apiKey: string | undefined
   const rawToken = (ai as any).api_token
@@ -109,7 +114,7 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`
       const historyText = conversationHistory.map(mm=> `${mm.role==="ai"?"assistant":mm.role}: ${mm.content}`).join("\n")
       const contents = [
-        { role:"user", parts:[{ text: systemPrompt + "\n\nHistórico:\n" + historyText + `\n\nUsuário: ${userMessage}` }] }
+        { role:"user", parts:[{ text: systemCompleto + "\n\nHistórico:\n" + historyText + `\n\nUsuário: ${userMessage}` }] }
       ]
       const r = await fetch(url, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ contents }) })
       const j = await r.json()
@@ -133,6 +138,8 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
       apiKey,
       modelos: [model, ...CLAUDE_MODELOS_FALLBACK],
       system: systemPrompt,
+      systemVariavel: variavel,
+      temperature: 0.4,
       messages: [
         ...conversationHistory.map(mm=> ({ role: (mm.role==="ai" ? "assistant" : mm.role) as "user"|"assistant", content: mm.content })),
         { role: "user", content: userMessage },
@@ -141,7 +148,7 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
       onToolUse,
       maxTokens: 500,
     })
-    return { message: r.texto, tokensUsed: r.tokensTotal, model: r.modelo }
+    return { message: r.texto, tokensUsed: r.tokensTotal, model: r.modelo, uso: r.uso, custoUsd: custoClaudeUsd(r.modelo, r.uso) }
   }
 
   // OpenAI (default)
@@ -151,7 +158,7 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
   const resp = await openai.chat.completions.create({
     model,
     messages: [
-      { role:"system", content: systemPrompt },
+      { role:"system", content: systemCompleto },
       ...historyForOpenAI,
       { role:"user", content: userMessage }
     ],

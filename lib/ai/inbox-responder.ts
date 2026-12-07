@@ -254,7 +254,7 @@ export async function responderConversaIa({
       return `Ferramenta desconhecida: ${name}`
     }
 
-    const { message: aiResp, tokensUsed, model } = await generateAIResponse({
+    const { message: aiResp, tokensUsed, model, custoUsd } = await generateAIResponse({
       aiId: AI_ID,
       userMessage,
       conversationHistory: (history || []).map((m) => ({ role: m.role, content: m.content })),
@@ -385,6 +385,7 @@ export async function responderConversaIa({
       tokens: tokensUsed ?? 0,
       modelo: model ?? "",
       semEscalacao: true,
+      custoUsd,
     })
     return envRes.ok ? { ok: true } : { ok: false, erro: envRes.erro }
   } catch (e: unknown) {
