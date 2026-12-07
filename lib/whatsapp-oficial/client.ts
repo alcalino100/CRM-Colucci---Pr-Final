@@ -186,7 +186,10 @@ export type SituacaoConta = { pagamento: boolean | null; verificacaoEmpresa: str
 export async function situacaoDaConta(wabaId: string): Promise<Resultado<SituacaoConta>> {
   if (!tokenCloud()) return { ok: false, erro: "WHATSAPP_CLOUD_TOKEN não configurado no servidor." }
   try {
-    const r = await graph(`/${encodeURIComponent(wabaId)}?fields=primary_funding_id,business_verification_status,account_review_status`)
+    const id = encodeURIComponent(wabaId)
+    let r = await graph(`/${id}?fields=primary_funding_id,business_verification_status,account_review_status`)
+    // primary_funding_id só é legível por provedores BSP (erro 10): sem ele, lê o resto e deixa o pagamento "desconhecido".
+    if (!r.ok) r = await graph(`/${id}?fields=business_verification_status,account_review_status`)
     if (!r.ok) return { ok: false, erro: erroGraph(r.json, r.status), status: r.status }
     const j = r.json ?? {}
     return { ok: true, pagamento: "primary_funding_id" in j ? !!j.primary_funding_id : null, verificacaoEmpresa: j.business_verification_status ?? null, revisaoConta: j.account_review_status ?? null }
