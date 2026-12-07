@@ -23,6 +23,8 @@ type Input = {
   userMessage: string
   conversationHistory: { role:string; content:string }[]
   regrasSuplementares?: string
+  /** Resumo das mensagens antigas da conversa (memória de longo prazo). */
+  memoria?: string
   // Tools (function calling) — usado hoje pelo Claude (agenda). Demais
   // provedores ignoram. onToolUse executa e devolve texto para o modelo.
   tools?: AITool[]
@@ -36,7 +38,7 @@ export function providerFromModel(model?: string){
   return "openai"
 }
 
-export async function generateAIResponse({ aiId, userMessage, conversationHistory, regrasSuplementares, tools, onToolUse }: Input){
+export async function generateAIResponse({ aiId, userMessage, conversationHistory, regrasSuplementares, memoria, tools, onToolUse }: Input){
   const { data: ai } = await db().from("ai_agents").select(AI_AGENTS_COLUMNS).eq("id", aiId).single()
   if(!ai) throw new Error("AI not found")
 
@@ -82,7 +84,7 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
   if(brand) systemPrompt += `\n\nTom de voz: ${brand}`
   if(regrasSuplementares) systemPrompt += `\n\n${regrasSuplementares}`
   const horaAgora = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })
-  const variavel = `${context}\n\nHora atual (Brasília): ${horaAgora}.`.trim()
+  const variavel = `${context}${memoria?.trim() ? `\n\n# RESUMO DA CONVERSA ATÉ AQUI (mensagens antigas):\n${memoria.trim()}` : ""}\n\nHora atual (Brasília): ${horaAgora}.`.trim()
   // Provedores sem cache de prompt recebem tudo junto.
   const systemCompleto = systemPrompt + "\n\n" + variavel
 
