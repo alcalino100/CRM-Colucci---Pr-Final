@@ -72,13 +72,20 @@ export async function handlePatriciaInbound({
       agente = await agenteParaNumeroTeste(telefone)
       viaFallbackTeste = !!agente
     }
-    if (!agente) return
+    if (!agente) {
+      if (instanceName?.startsWith("oficial:")) {
+        await logIaDiagnostico({ telefone, instanceName, evento: "ia_sem_resposta", titulo: "Sem resposta: nenhum agente ativo vinculado ao canal", descricao: `Nenhum agente de IA ativo (com regras habilitadas) está vinculado a "${instanceName}". Vincule em Bot Settings › Instância WhatsApp vinculada e deixe o agente ativo.` })
+      }
+      return
+    }
     const AI_ID = agente.id as string
     const rules: AgentRules = getRules(agente.config, agente)
     // Match normalizado: "18991502791" bate com "5518991502791" e vice-versa.
     const isTestNumber = (rules.target.numeroTeste || []).some(
       (n) => normalizePhone(String(n || "")) === normalizePhone(telefone)
     )
+    // Canal oficial é sempre auditado: cada "não respondi" precisa ter motivo visível no log.
+    const auditar = isTestNumber || !!instanceName?.startsWith("oficial:")
     const emEstagioAutomacao = (st: unknown) =>
       ["em_automacao", "atendimento_ia", "em_followup"].includes(normalize(String(st ?? "")))
     if (viaFallbackTeste) {
@@ -92,11 +99,14 @@ export async function handlePatriciaInbound({
     }
 
     // 2) QUANDO: se houve horário configurado e fora do expediente, não responde agora
-    if (!isTestNumber && !dentroDoHorario(rules)) return
+    if (!isTestNumber && !dentroDoHorario(rules)) {
+      if (auditar) await logIaDiagnostico({ telefone, instanceName, evento: "ia_sem_resposta", titulo: "Sem resposta: fora do horário do agente", descricao: `Agente "${agente.name}" só responde ${rules.schedule.start}–${rules.schedule.end} nos dias configurados. Ajuste em Regras › Quando.` })
+      return
+    }
 
     // 3) ONDE: canal habilitado
     if (rules.channels.length && !rules.channels.includes("whatsapp")) {
-      if (isTestNumber) {
+      if (auditar) {
         await logIaDiagnostico({
           telefone,
           instanceName,
@@ -122,6 +132,24 @@ export async function handlePatriciaInbound({
       lead = await acharLeadVinculado(telefone, instanceName)
     }
     if (!isTestNumber && !leadAptoParaResposta(rules, lead)) {
+      if (auditar && !lead) {
+        await logIaDiagnostico({
+          telefone,
+          instanceName,
+          evento: "ia_sem_resposta",
+          titulo: "Sem resposta: número não é lead nem número de teste",
+          descricao: `${telefone} não está cadastrado como lead e não consta em "Números de teste" do agente "${agente.name}". Para testar, adicione o número em Regras › Quem › Números de teste e salve; ou cadastre-o como lead de ${rules.target.origensPermitidas.join("/") || "qualquer origem"}.`,
+        })
+      } else if (auditar && lead && !emEstagioAutomacao(lead.status)) {
+        await logIaDiagnostico({
+          telefone,
+          instanceName,
+          leadId: lead.id,
+          evento: "ia_sem_resposta",
+          titulo: "Sem resposta: lead fora do alvo do agente",
+          descricao: `Lead origem "${String(lead.origem ?? "?")}" / status "${String(lead.status ?? "?")}" não atende às regras (origens: ${rules.target.origensPermitidas.join(", ") || "todas"}; tags: ${rules.target.tags.join(", ") || "qualquer"}).`,
+        })
+      }
       if (lead && emEstagioAutomacao(lead.status)) {
         await logIaDiagnostico({
           telefone,
