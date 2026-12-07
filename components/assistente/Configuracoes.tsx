@@ -8,7 +8,7 @@ import { CAPACIDADES, MAX_NAO_ENTENDIDAS, MAX_TENTATIVAS_IDENTIDADE, type Config
 import { FonteBadge } from "./FonteBadge"
 import { useApi } from "./use-api"
 
-type Resp = { fonte: string; config: ConfigAssistente; provedor: string; audio?: string | null; iaDisponivel: boolean; iaOrigem: string | null; iaModelo?: string | null; iaAgente?: string | null; instancias: string[]; agentesClaude: { id: string; nome: string }[] }
+type Resp = { fonte: string; config: ConfigAssistente; provedor: string; audio?: string | null; iaDisponivel: boolean; iaOrigem: string | null; iaModelo?: string | null; iaAgente?: string | null; instancias: string[]; canaisOficiais?: { instanceName: string; nome: string; modo: string; ativo: boolean }[]; agentesClaude: { id: string; nome: string }[] }
 
 const ROTULO_ORIGEM: Record<string, string> = { ambiente: "Chave do servidor (CLAUDE_API_KEY)", agente: "Chave guardada no agente", agente_auto: "Chave de um agente ativo" }
 
@@ -108,12 +108,17 @@ export function Configuracoes() {
               <div>
                 <Label>Instâncias de WhatsApp atendidas</Label>
                 <div className="mt-1 flex flex-wrap gap-2">
-                  {dados.instancias.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma instância encontrada.</p>}
+                  {dados.instancias.length === 0 && !dados.canaisOficiais?.length && <p className="text-xs text-muted-foreground">Nenhuma instância encontrada.</p>}
+                  {(dados.canaisOficiais ?? []).map((c) => {
+                    const on = cfg.instancias.includes(c.instanceName)
+                    return <button key={c.instanceName} type="button" onClick={() => setCfg({ ...cfg, instancias: on ? cfg.instancias.filter((x) => x !== c.instanceName) : [...cfg.instancias, c.instanceName] })} className={`rounded-full border px-3 py-1 text-xs ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>{c.nome} · API oficial{c.modo === "ia" ? " (em modo IA)" : ""}</button>
+                  })}
                   {dados.instancias.map((i) => {
                     const on = cfg.instancias.includes(i)
                     return <button key={i} type="button" onClick={() => setCfg({ ...cfg, instancias: on ? cfg.instancias.filter((x) => x !== i) : [...cfg.instancias, i] })} className={`rounded-full border px-3 py-1 text-xs ${on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>{i}</button>
                   })}
                 </div>
+                {(dados.canaisOficiais ?? []).some((c) => c.modo === "ia") && <p className="mt-2 text-xs text-muted-foreground">Canais oficiais em modo "IA conversacional" continuam com a IA até você mudar o modo deles em Números.</p>}
                 {simulado && <p className="mt-2 text-xs text-amber-700">Com o Immobillis simulado, mesmo nas instâncias marcadas só os números de teste são atendidos: cliente real nunca recebe dado fictício.</p>}
               </div>
             </CardContent>
