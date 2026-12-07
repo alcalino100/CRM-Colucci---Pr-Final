@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirGestor, negarAcesso } from "@/lib/auth/sessao"
-import { consultarNumero } from "@/lib/whatsapp-oficial/client"
+import { consultarNumero, garantirAssinaturaDoApp } from "@/lib/whatsapp-oficial/client"
 import { instanceDoCanal, statusConfiguracao } from "@/lib/whatsapp-oficial/config"
 
 export const runtime = "nodejs"
@@ -73,7 +73,10 @@ export async function PATCH(request: Request) {
     if (!info.ok) return NextResponse.json({ ok: false, erro: `Não consegui validar na Meta: ${info.erro}` }, { status: 422 })
     Object.assign(patch, { numero: info.numero, nome_verificado: info.nomeVerificado, qualidade: info.qualidade })
   }
-  if (typeof body.wabaId === "string") patch.waba_id = body.wabaId.replace(/\D/g, "") || null
+  if (typeof body.wabaId === "string") {
+    patch.waba_id = body.wabaId.replace(/\D/g, "") || null
+    if (patch.waba_id) await garantirAssinaturaDoApp(String(patch.waba_id)).catch(() => {})
+  }
   if (body.modo !== undefined) {
     if (!["manual", "assistente", "ia"].includes(body.modo)) return NextResponse.json({ ok: false, erro: "Modo inválido." }, { status: 400 })
     patch.modo = body.modo

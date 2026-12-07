@@ -197,3 +197,18 @@ export async function situacaoDaConta(wabaId: string): Promise<Resultado<Situaca
     return { ok: false, erro: e instanceof Error ? e.message : "falha de rede" }
   }
 }
+
+/** Garante que o app do CRM está assinado na WABA: sem isso a Meta não envia ao webhook as mensagens recebidas. Idempotente. */
+export async function garantirAssinaturaDoApp(wabaId: string): Promise<Resultado<{ jaAssinado: boolean }>> {
+  if (!tokenCloud()) return { ok: false, erro: "WHATSAPP_CLOUD_TOKEN não configurado no servidor." }
+  try {
+    const id = encodeURIComponent(wabaId)
+    const lista = await graph(`/${id}/subscribed_apps`)
+    if (lista.ok && Array.isArray(lista.json?.data) && lista.json.data.length > 0) return { ok: true, jaAssinado: true }
+    const r = await graph(`/${id}/subscribed_apps`, { method: "POST" })
+    if (!r.ok) return { ok: false, erro: erroGraph(r.json, r.status), status: r.status }
+    return { ok: true, jaAssinado: false }
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "falha de rede" }
+  }
+}
