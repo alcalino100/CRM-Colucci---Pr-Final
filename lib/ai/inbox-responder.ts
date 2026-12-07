@@ -10,6 +10,7 @@ import {
 } from "./rules"
 import { consultarDisponibilidade, agendarOuRemarcar } from "./agenda-tools"
 import { generateAIResponse } from "./generateResponse"
+import { atualizarMemoria, lerMemoria, RECENTES_COM_RESUMO } from "./memoria"
 import { logger } from "@/lib/logger"
 import {
   db,
@@ -129,7 +130,9 @@ export async function responderConversaIa({
 
     // Últimas N em ordem cronológica (antes era: primeiras N — a IA "esquecia" tudo).
     const historyFull = [...((historyDesc || []) as { role: string; content: string }[])].reverse()
-    const history = historyFull
+    // Memória: com resumo das mensagens antigas, só as mais recentes seguem inteiras (menos tokens por resposta).
+    const memoria = await lerMemoria(convId)
+    const history = memoria ? historyFull.slice(-RECENTES_COM_RESUMO) : historyFull
 
     // 1) Escalação por triggers configurados (keyword/sentimento/max_turns). Se ativar,
     // NÃO gera resposta — pausa a IA, move o lead e audita (handoff para humano).
@@ -259,6 +262,7 @@ export async function responderConversaIa({
       userMessage,
       conversationHistory: (history || []).map((m) => ({ role: m.role, content: m.content })),
       regrasSuplementares: suplemento,
+      memoria: memoria?.resumo,
       ...(usarAgenda ? { tools: AGENDA_TOOLS, onToolUse: onToolUseAgenda } : {}),
     })
 
@@ -377,6 +381,29 @@ export async function responderConversaIa({
         /* espelho/handoff é best-effort */
       }
     }
+
+    // Prometeu passar para uma pessoa mas o contato não é lead (ex.: número público): a promessa precisa virar
+    // fato — pausa a IA nesta conversa e deixa registrado para o atendimento ver no Inbox.
+    if (envRes.ok && !leadIdEfetivo) {
+      try {
+        const { pareceHandoffHumano } = await import("./qualificacao")
+        if (pareceHandoffHumano(aiResp)) {
+          await db().from("conversations_ia").update({ ai_responding: false }).eq("id", convId)
+          await db().from("automation_logs").insert({
+            lead_id: null,
+            event_type: "ia_transferida_humano",
+            event_title: "IA passou o atendimento para uma pessoa",
+            event_description: `A IA avisou ${telefone} que uma pessoa vai continuar (${instanceName}). IA pausada nesta conversa: responda pelo Inbox.`,
+            actor_type: "ia",
+          })
+        }
+      } catch {
+        /* best-effort */
+      }
+    }
+
+    // Resposta já enviada: atualiza o resumo da conversa (só quando há mensagens antigas suficientes).
+    if (envRes.ok) await atualizarMemoria(convId, AI_ID)
 
     await registrarAnalytics({
       convId,
