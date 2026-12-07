@@ -161,3 +161,10 @@ export async function moverLeadPipeline(leadId: string, para: string): Promise<v
     /* best-effort */
   }
 }
+
+/** Id único de conversa (Date.now() sozinho colide quando duas mensagens chegam no mesmo milissegundo). */
+export const novoIdConversa = (): string => `conv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+
+/** Violação de índice único do Postgres (alguém criou a mesma conversa um instante antes). */
+export const ehConflitoUnico = (e: { code?: string; message?: string } | null | undefined): boolean =>
+  !!e && (e.code === "23505" || /duplicate key|unique constraint/i.test(String(e.message || "")))

@@ -14,6 +14,8 @@ import { logger } from "@/lib/logger"
 import {
   db,
   MANUAL_PIPELINE_INSTANCES,
+  ehConflitoUnico,
+  novoIdConversa,
   chaveConversa,
   juntarRajada,
   logIaDiagnostico,
@@ -203,7 +205,7 @@ export async function handlePatriciaInbound({
     if (existing?.id) convId = existing.id
     else {
       const base = {
-        id: `conv_${Date.now()}`,
+        id: novoIdConversa(),
         ai_id: AI_ID,
         contact_id: key,
         channel: "whatsapp",
@@ -217,7 +219,12 @@ export async function handlePatriciaInbound({
         .insert({ ...base, last_message_at: agora, last_user_message_at: agora })
         .select("id")
         .single()
-      if (
+      if (ehConflitoUnico(tentativa.error)) {
+        // Outra mensagem da rajada criou a conversa um instante antes: usa a dela.
+        const { data: ja } = await db().from("conversations_ia").select("id").eq("ai_id", AI_ID).eq("contact_id", key).maybeSingle()
+        if (!ja?.id) throw tentativa.error
+        convId = ja.id
+      } else if (
         tentativa.error &&
         String(tentativa.error.message || "").includes("last_user_message_at")
       ) {

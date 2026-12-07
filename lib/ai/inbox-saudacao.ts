@@ -12,6 +12,8 @@ import { generateAIResponse } from "./generateResponse"
 import {
   db,
   MANUAL_PIPELINE_INSTANCES,
+  ehConflitoUnico,
+  novoIdConversa,
   chaveConversa,
   moverLeadPipeline,
   normalize,
@@ -96,7 +98,7 @@ export async function saudarLeadCTWA({
       const { data: created, error } = await db()
         .from("conversations_ia")
         .insert({
-          id: `conv_${Date.now()}`,
+          id: novoIdConversa(),
           ai_id: AI_ID,
           contact_id: key,
           channel: "whatsapp",
@@ -107,6 +109,7 @@ export async function saudarLeadCTWA({
         })
         .select("id")
         .single()
+      if (ehConflitoUnico(error)) return // já existe conversa: o lead já está em atendimento, sem nova saudação
       if (error || !created) return
       convId = (created as { id: string }).id
     }
