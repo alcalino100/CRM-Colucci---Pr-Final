@@ -44,6 +44,8 @@ export type ClaudeParams = {
   apiKey: string
   model: string
   system: string
+  /** Parte que muda a cada mensagem (RAG, hora): vai DEPOIS do bloco em cache, para não invalidá-lo. */
+  systemVariavel?: string
   messages: ClaudeMsg[]
   tools?: ClaudeTool[]
   /** Executa a ferramenta e devolve texto para o modelo. Erros viram texto de erro (o modelo se recupera). */
@@ -81,6 +83,23 @@ function atrasoRetry(tentativa: number, retryAfter: string | null): number {
   return Math.min(base + Math.floor(Math.random() * 250), 8000)
 }
 
+function montarSystem(params: ClaudeParams): string | Record<string, unknown>[] {
+  const extra = params.systemVariavel?.trim()
+  if (params.cacheSystem === false) return extra ? `${params.system}\n\n${extra}` : params.system
+  const blocos: Record<string, unknown>[] = [{ type: "text", text: params.system, cache_control: { type: "ephemeral" } }]
+  if (extra) blocos.push({ type: "text", text: extra })
+  return blocos
+}
+
+/** Custo estimado em USD (tabela aproximada por família; leitura de cache ≈ 0,1× e escrita ≈ 1,25× da entrada). */
+export function custoClaudeUsd(modelo: string, uso: ClaudeUso): number {
+  const haiku = /haiku/i.test(modelo)
+  const pEntrada = haiku ? 1 : 3 // USD por milhão de tokens
+  const pSaida = haiku ? 5 : 15
+  const usd = (uso.entrada * pEntrada + uso.cacheEscrita * pEntrada * 1.25 + uso.cacheLeitura * pEntrada * 0.1 + uso.saida * pSaida) / 1_000_000
+  return Number(usd.toFixed(6))
+}
+
 async function uma(params: ClaudeParams, messages: ClaudeMsg[], tools: ClaudeTool[] | undefined, toolChoice: ClaudeParams["toolChoice"]) {
   const f = params.fetchImpl ?? fetch
   const dorme = params.sleepImpl ?? dormir
@@ -88,7 +107,7 @@ async function uma(params: ClaudeParams, messages: ClaudeMsg[], tools: ClaudeToo
   const body: Record<string, unknown> = {
     model: params.model,
     max_tokens: params.maxTokens ?? 500,
-    system: params.cacheSystem === false ? params.system : [{ type: "text", text: params.system, cache_control: { type: "ephemeral" } }],
+    system: montarSystem(params),
     messages,
   }
   if (params.temperature !== undefined) body.temperature = params.temperature
@@ -117,7 +136,7 @@ async function uma(params: ClaudeParams, messages: ClaudeMsg[], tools: ClaudeToo
       // na hora, sem gastar tentativa. Cada correção vale uma vez.
       if (r.status === 400 && !modeloInvalido) {
         if (/temperature|top_p|top_k|sampling/i.test(msg) && ("temperature" in body)) { delete body.temperature; tentativa--; continue }
-        if (/cache_control/i.test(msg) && Array.isArray(body.system)) { body.system = params.system; tentativa--; continue }
+        if (/cache_control/i.test(msg) && Array.isArray(body.system)) { body.system = params.systemVariavel?.trim() ? `${params.system}\n\n${params.systemVariavel}` : params.system; tentativa--; continue }
       }
       ultimo = new ClaudeError(msg, { status: r.status, tipo, retentavel: STATUS_RETENTAVEL.has(r.status), modeloInvalido })
       if (!ultimo.retentavel || tentativa === maxRetries) throw ultimo

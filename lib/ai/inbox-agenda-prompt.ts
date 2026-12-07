@@ -32,7 +32,8 @@ export const AGENDA_TOOLS = [
 ]
 
 export function suplementoAgendaHoje(): string {
-  const agora = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
+  // Só a DATA (muda 1×/dia): a hora exata vai no bloco variável do prompt, para não invalidar o cache.
+  const agora = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })
   return [
     `[AGENDAMENTO — leia com atenção] Hoje é ${agora} (America/Sao_Paulo).`,
     "Você agenda reuniões de qualificação (30min, seg–sex 08–18h).",

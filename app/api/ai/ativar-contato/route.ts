@@ -47,6 +47,7 @@ export async function POST(request: Request) {
     if (!regras.target.numeroTeste.some((n) => normalizePhone(String(n)) === normalizePhone(numero))) {
       cfg.rules = { ...(cfg.rules ?? {}), target: { ...(cfg.rules?.target ?? {}), numeroTeste: [...regras.target.numeroTeste, numero] } }
       const { error } = await db().from("ai_agents").update({ config: cfg, updated_at: new Date().toISOString() }).eq("id", agente.id)
+      ;(await import("@/lib/ai/inbox-resolution")).limparCacheAgentes()
       if (error) return NextResponse.json({ ok: false, erro: "Não consegui salvar." }, { status: 500 })
     }
     return NextResponse.json({ ok: true, onde: "agente", agente: agente.name })
