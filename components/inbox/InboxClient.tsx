@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/primitives"
 import { safeSetInterval } from "@/hooks/use-safe-interval"
 import { logger } from "@/lib/logger"
 import type { InboxConversation } from "@/lib/inbox-mock"
+import { ehCanalOficial } from "@/lib/whatsapp-oficial/config"
 
 function InstanceSelector(){
   const instancia = useInboxStore(s=>s.instanciaSelecionada)
@@ -45,7 +46,7 @@ function InstanceSelector(){
   if(lista.length===0) return <span className="text-slate-500">{instancia}</span>
   return (
     <Select value={instancia} onChange={e=>setInstancia(e.target.value)} className="h-8 w-auto min-w-[180px] text-xs">
-      {lista.map(i=> <option key={i.instance_name} value={i.instance_name}>{i.corretorNome} — {i.instance_name}</option>)}
+      {lista.map(i=> <option key={i.instance_name} value={i.instance_name}>{ehCanalOficial(i.instance_name) ? `${i.corretorNome} (API oficial)` : `${i.corretorNome} — ${i.instance_name}`}</option>)}
     </Select>
   )
 }
@@ -87,7 +88,8 @@ export function InboxClient(){
   const instanciaSelecionada = useInboxStore(s=>s.instanciaSelecionada)
   const isGestorVendas = !!user && isGestorVendasRole(user.role)
 
-  useEffect(()=>{ const t=setTimeout(()=>setLoading(false),800); return()=>clearTimeout(t)},[])
+  // Esqueleto só até a primeira carga real (antes era um atraso fixo de 0,8s, mesmo com dados prontos).
+  useEffect(()=>{ const t=setTimeout(()=>setLoading(false),4000); return()=>clearTimeout(t)},[])
 
   if(user && !isGestorVendas){
     return <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-400">Acesso restrito a gestores de Vendas (Patrícia, Guilherme, Kleber). Ricardo e equipe de Locação não têm acesso a esta base.</div>
@@ -120,7 +122,8 @@ export function InboxClient(){
           for(const l of leads||[]) leadsMap.set(l.id, l)
         }
         let filtradas = aposBloqueio
-        if(filtroTrafego){
+        // Canal da API oficial (Relações Públicas) atende qualquer pessoa: o filtro de Tráfego Pago não se aplica.
+        if(filtroTrafego && !ehCanalOficial(inst)){
           filtradas = filtradas.filter(c=>{
             if(!c.leadId) return false
             const l = leadsMap.get(c.leadId)
@@ -159,13 +162,9 @@ export function InboxClient(){
           ia: c.ia && typeof c.ia.responde === "boolean" ? { responde: c.ia.responde, motivo: String(c.ia.motivo || "") } : undefined,
         }))
         if(!cancelled){
-          if(conversas.length>0){
-            setConversas(conversas)
-            setModoReal(true)
-          } else {
-            setConversas([])
-            setModoReal(true)
-          }
+          setConversas(conversas)
+          setModoReal(true)
+          setLoading(false)
         }
       }catch(err){
         logger.warn("Falha ao atualizar conversas do Inbox", { error: err instanceof Error ? err.message : String(err) })
@@ -210,11 +209,11 @@ export function InboxClient(){
     <div className="flex flex-col gap-3">
       {isGestorVendas && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
-          <label className="flex items-center gap-2 cursor-pointer">
+          {!ehCanalOficial(instanciaSelecionada) && <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={filtroTrafego} onChange={e=>{ const v=e.target.checked; setFiltroTrafego(v); try{ localStorage.setItem("inbox-filtro-trafego", v ? "on" : "off") }catch{ /* localStorage mode */ } }} className="rounded border-slate-300 text-cyan-500 focus:ring-cyan-500" />
             <span className="font-medium text-slate-700 dark:text-slate-300">Somente Tráfego Pago</span>
-          </label>
-          <span className="hidden sm:inline text-slate-500">{filtroTrafego ? "filtrando base para IA" : "toda a base"}</span>
+          </label>}
+          {!ehCanalOficial(instanciaSelecionada) && <span className="hidden sm:inline text-slate-500">{filtroTrafego ? "filtrando base para IA" : "toda a base"}</span>}
           <label className="flex items-center gap-1.5 cursor-pointer">
             <input type="checkbox" checked={mostrarBloqueados} onChange={e=>{ const v=e.target.checked; setMostrarBloqueados(v); try{ localStorage.setItem("inbox-mostrar-bloqueados", v ? "on" : "off") }catch{ /* localStorage mode */ } }} className="rounded border-slate-300 text-cyan-500 focus:ring-cyan-500" />
             <span className="font-medium text-slate-700 dark:text-slate-300">Bloqueados{ocultasBloq>0 ? ` (${ocultasBloq})` : ""}</span>
@@ -234,7 +233,7 @@ export function InboxClient(){
           <span className="ml-auto flex items-center gap-2">Instância: <InstanceSelector /></span>
         </div>
       )}
-    <div className="flex min-h-[70vh] flex-col overflow-hidden rounded-xl border border-slate-200 shadow-sm dark:border-slate-800 lg:h-[calc(100vh-11rem)] lg:flex-row">
+    <div className="flex h-[calc(100dvh-13rem)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-slate-200 shadow-sm dark:border-slate-800 md:flex-row lg:h-[calc(100dvh-11rem)]">
       {/* Desktop: 3 colunas | Mobile: drawer Inbox quando conversa aberta */}
       <div className={`${selectedId ? "hidden md:flex" : "flex"} w-full md:w-[340px] shrink-0 md:border-r md:border-slate-200 md:dark:border-slate-800`}>
         <PanelBoundary nome="da lista"><InboxList /></PanelBoundary>
@@ -243,7 +242,7 @@ export function InboxClient(){
         <PanelBoundary nome="da conversa"><ConversaView /></PanelBoundary>
       </div>
       {/* Widget: esconde em mobile quando conversa aberta, mostra em desktop sempre */}
-      <div className={`${selectedId ? "hidden lg:flex" : "flex"} w-full lg:w-[280px] shrink-0 lg:border-l lg:border-slate-200 lg:dark:border-slate-800`}>
+      <div className={`hidden lg:flex w-full lg:w-[280px] shrink-0 lg:border-l lg:border-slate-200 lg:dark:border-slate-800`}>
         <PanelBoundary nome="lateral"><WidgetPanel /></PanelBoundary>
       </div>
     </div>
