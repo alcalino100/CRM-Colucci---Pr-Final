@@ -40,7 +40,9 @@ function StatusVivo({ canalId }: { canalId: string }) {
   )
 }
 
-const MODOS: Record<string, string> = { manual: "Manual (pessoas no Inbox)", assistente: "Assistente Virtual (Betina)", ia: "IA conversacional" }
+// Duas opções só: o Assistente Virtual (boleto, informe, contrato, FAQ) e a IA conversacional trabalham juntos no mesmo atendimento.
+const MODOS: Record<string, string> = { manual: "Só pessoas (Inbox)", ia: "IA atende (Assistente + conversacional)" }
+const rotuloModo = (m?: string | null) => (m === "assistente" ? MODOS.ia : MODOS[m ?? "manual"] ?? m)
 
 /** Números da API oficial: cadastrar, editar (nome, WABA ID, modo, agente), revalidar na Meta, ativar/desativar e remover. */
 export function Numeros({ dados, recarregar }: { dados: DadosOficial; recarregar: () => Promise<void> }) {
@@ -60,7 +62,7 @@ export function Numeros({ dados, recarregar }: { dados: DadosOficial; recarregar
   }
 
   function abrirEdicao(c: Canal) {
-    setForm({ nome: c.nome, wabaId: c.waba_id ?? "", modo: c.modo ?? "manual", aiAgentId: c.ai_agent_id ?? "" })
+    setForm({ nome: c.nome, wabaId: c.waba_id ?? "", modo: c.modo === "assistente" ? "ia" : c.modo ?? "manual", aiAgentId: c.ai_agent_id ?? "" })
     setEditando(c)
   }
 
@@ -99,7 +101,7 @@ export function Numeros({ dados, recarregar }: { dados: DadosOficial; recarregar
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{c.nome}</span>
                   <Badge variant={c.ativo ? "green" : "gray"}>{c.ativo ? "Ativo" : "Inativo"}</Badge>
-                  <Badge variant="gray">{MODOS[c.modo ?? "manual"] ?? c.modo}</Badge>
+                  <Badge variant="gray">{rotuloModo(c.modo)}</Badge>
                   {c.qualidade && <Badge variant={c.qualidade === "GREEN" ? "green" : c.qualidade === "RED" ? "red" : "gray"}>qualidade {c.qualidade}</Badge>}
                 </div>
                 <div className="flex flex-wrap gap-1.5">

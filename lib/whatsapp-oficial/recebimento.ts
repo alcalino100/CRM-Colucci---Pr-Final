@@ -56,13 +56,13 @@ async function acionarAtendimentoAutomatico(canal: CanalInfo, ev: EventoMensagem
   if (canal.modo === "manual" || ehEventoDeTeste(ev.wamid) || !corpo.trim()) return
   void marcarComoLida(ev.phoneNumberId, ev.wamid)
   try {
-    if (canal.modo === "assistente") {
-      const { handleAssistenteInbound } = await import("@/lib/assistente/whatsapp")
-      await handleAssistenteInbound({ telefone: ev.telefone, texto: corpo, instanceName, mensagemId: ev.wamid })
-    } else {
-      const { handlePatriciaInbound } = await import("@/lib/ai/inboxHandler")
-      await handlePatriciaInbound({ telefone: ev.telefone, texto: corpo, leadId: leadId ?? undefined, instanceName, mensagemId: ev.wamid })
-    }
+    // Um fluxo só (igual ao da Evolution): o Assistente Virtual tem a primeira vez (boleto, informe, contrato, FAQ,
+    // só para quem ele pode atender); se não assumir, a IA Conversacional responde.
+    const { handleAssistenteInbound } = await import("@/lib/assistente/whatsapp")
+    const assumiu = await handleAssistenteInbound({ telefone: ev.telefone, texto: corpo, instanceName, mensagemId: ev.wamid }).catch(() => false)
+    if (assumiu) return
+    const { handlePatriciaInbound } = await import("@/lib/ai/inboxHandler")
+    await handlePatriciaInbound({ telefone: ev.telefone, texto: corpo, leadId: leadId ?? undefined, instanceName, mensagemId: ev.wamid })
   } catch (e) {
     logger.error("[whatsapp-oficial] falha no atendimento automático", { modo: canal.modo, error: e instanceof Error ? e.message : String(e) })
   }
