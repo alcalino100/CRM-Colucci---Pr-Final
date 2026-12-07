@@ -189,6 +189,7 @@ export const ROLE_VARIANT: Record<Role, string> = {
   corretor_locacao: "teal",
   gestor_locacao: "indigo",
   visitante: "slate",
+  relacoes_publicas: "teal",
 }
 
 export const ACTION_LABEL: Record<ActionType, string> = { criacao: "Criação", edicao: "Edição", exclusao: "Exclusão" }

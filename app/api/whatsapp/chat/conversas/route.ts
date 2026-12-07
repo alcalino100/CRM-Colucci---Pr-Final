@@ -1,3 +1,4 @@
+import { instanciaPermitidaParaRole } from "@/lib/roles"
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { getBoundInstances, getRules } from "@/lib/ai/rules"
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
 
   const instanceName = new URL(request.url).searchParams.get("instanceName")
   if (!instanceName) return NextResponse.json({ error: "Instância não informada." }, { status: 400 })
+  if (!instanciaPermitidaParaRole(auth.sessao.role, instanceName)) return NextResponse.json({ error: "Seu perfil só acessa o canal oficial de Relações Públicas." }, { status: 403 })
 
   const PAGE = 900
   const mensagens: Array<{ lead_id: string | null; telefone: string; nome_contato: string | null; corpo: string | null; de_mim: boolean; criado_em: string; tipo_midia: string | null }> = []

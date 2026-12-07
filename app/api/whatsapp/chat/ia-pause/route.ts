@@ -1,3 +1,4 @@
+import { instanciaPermitidaParaRole } from "@/lib/roles"
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: false, erro: "Dados inválidos." }, { status: 400 })
   }
+  if (!instanciaPermitidaParaRole(auth.sessao.role, String(body.instanceName ?? ""))) return NextResponse.json({ ok: false, erro: "Seu perfil só acessa o canal oficial de Relações Públicas." }, { status: 403 })
   const telefone = String(body.telefone ?? "").replace(/\D/g, "")
   if (!telefone) return NextResponse.json({ ok: false, erro: "telefone é obrigatório." }, { status: 400 })
   const pausado = !!body.pausado

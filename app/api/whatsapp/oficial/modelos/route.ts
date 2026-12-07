@@ -1,3 +1,4 @@
+import { instanciaPermitidaParaRole } from "@/lib/roles"
 import { NextResponse } from "next/server"
 import { wsupabase } from "@/lib/whatsapp/server"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
@@ -12,6 +13,7 @@ export async function GET(request: Request) {
   const auth = exigirSessao(request)
   if (!auth.ok) return negarAcesso(auth)
   const instanceName = new URL(request.url).searchParams.get("instanceName") ?? ""
+  if (!instanciaPermitidaParaRole(auth.sessao.role, instanceName)) return NextResponse.json({ ok: false, erro: "Seu perfil só acessa o canal oficial de Relações Públicas." }, { status: 403 })
   const { data: canal } = await (wsupabase as unknown as { from: (t: string) => any })
     .from("whatsapp_oficial_canais")
     .select("waba_id")

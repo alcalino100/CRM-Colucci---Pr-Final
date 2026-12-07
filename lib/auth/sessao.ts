@@ -1,5 +1,5 @@
 import crypto from "crypto"
-import { isGestorNivel } from "@/lib/roles"
+import { instanciaPermitidaParaRole, isGestorNivel, podeRelacoesPublicas } from "@/lib/roles"
 import type { Role } from "@/lib/mock-data"
 
 /**
@@ -134,4 +134,25 @@ export function negarAcesso(r: Negado): Response {
     status: r.status,
     headers: { "content-type": "application/json" },
   })
+}
+
+/**
+ * Sessão (qualquer perfil) com trava de instância: o atendente de Relações Públicas só pode usar o canal oficial.
+ * Os demais perfis seguem como em exigirSessao.
+ */
+export function exigirSessaoNaInstancia(req: Request, instanceName: string | null | undefined): ResultadoAuth {
+  const auth = exigirSessao(req)
+  if (!auth.ok) return auth
+  if (instanceName && !instanciaPermitidaParaRole(auth.sessao.role, instanceName)) {
+    return { ok: false, status: 403, erro: "Seu perfil só acessa o canal oficial de Relações Públicas." }
+  }
+  return auth
+}
+
+/** Setor Relações Públicas: o atendente do setor OU qualquer gestor. Mutação exige mesma origem; visitante só lê. */
+export function exigirRelacoesPublicas(req: Request): ResultadoAuth {
+  const auth = exigirSessao(req)
+  if (!auth.ok) return auth
+  if (!podeRelacoesPublicas(auth.sessao.role as Role)) return { ok: false, status: 403, erro: "Acesso restrito ao setor de Relações Públicas." }
+  return auth
 }

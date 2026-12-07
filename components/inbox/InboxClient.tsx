@@ -13,8 +13,9 @@ import { safeSetInterval } from "@/hooks/use-safe-interval"
 import { logger } from "@/lib/logger"
 import type { InboxConversation } from "@/lib/inbox-mock"
 import { ehCanalOficial } from "@/lib/whatsapp-oficial/config"
+import { podeRelacoesPublicas } from "@/lib/roles"
 
-function InstanceSelector(){
+function InstanceSelector({ somenteOficial = false }: { somenteOficial?: boolean }){
   const instancia = useInboxStore(s=>s.instanciaSelecionada)
   const setInstancia = useInboxStore(s=>s.setInstancia)
   const [lista, setLista] = useState<{instance_name:string; corretorNome:string; status:string}[]>([])
@@ -26,7 +27,7 @@ function InstanceSelector(){
       // localStorage inacessível em modo privado ou iframe
     }
     fetch("/api/whatsapp/instancias?oficiais=1").then(r=>r.json()).then(j=>{
-      const data = (j.data || []).filter((x:any)=> x.status==="conectado")
+      const data = (j.data || []).filter((x:any)=> x.status==="conectado" && (!somenteOficial || ehCanalOficial(x.instance_name)))
       setLista(data)
       // Auto-cura: seleção salva/default pode apontar para instância desconectada
       // (ex.: caiu na sexta) — nesse caso a lista vinha sempre vazia. Corrige
@@ -68,7 +69,7 @@ function mapStatus(s: string): "aguardando_resposta" | "respondido" | "em_follow
   return "respondido"
 }
 
-export function InboxClient(){
+export function InboxClient({ somenteOficial = false }: { somenteOficial?: boolean } = {}){
   const { user } = useAuth()
   const [loading, setLoading] = useState(true)
   // Filtro "Somente Tráfego Pago" ligado por padrão (base da IA), com a escolha
@@ -86,7 +87,7 @@ export function InboxClient(){
   const setConversas = useInboxStore(s=>s.setConversas)
   const setModoReal = useInboxStore(s=>s.setModoReal)
   const instanciaSelecionada = useInboxStore(s=>s.instanciaSelecionada)
-  const isGestorVendas = !!user && isGestorVendasRole(user.role)
+  const isGestorVendas = !!user && (somenteOficial ? podeRelacoesPublicas(user.role) : isGestorVendasRole(user.role))
 
   // Esqueleto só até a primeira carga real (antes era um atraso fixo de 0,8s, mesmo com dados prontos).
   useEffect(()=>{ const t=setTimeout(()=>setLoading(false),4000); return()=>clearTimeout(t)},[])
@@ -230,7 +231,7 @@ export function InboxClient(){
               </button>
             ) : null
           })()}
-          <span className="ml-auto flex items-center gap-2">Instância: <InstanceSelector /></span>
+          <span className="ml-auto flex items-center gap-2">Instância: <InstanceSelector somenteOficial={somenteOficial} /></span>
         </div>
       )}
     <div className="flex h-[calc(100dvh-13rem)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-slate-200 shadow-sm dark:border-slate-800 md:flex-row lg:h-[calc(100dvh-11rem)]">
