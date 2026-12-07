@@ -49,7 +49,7 @@ export {
 // Janela de debounce: rajadas (textos + áudios + fotos seguidos) viram 1 resposta.
 // Também dá o atraso humano natural (~2,5s + processamento). Tem que caber no
 // orçamento da função (Vercel maxDuration) — 5s estourava junto com mídia+Claude.
-const DEBOUNCE_MS = 2500
+const DEBOUNCE_MS = 1800
 
 export async function handlePatriciaInbound({
   telefone,
@@ -249,7 +249,7 @@ export async function handlePatriciaInbound({
     // Atendimento pausado pelo gestor/corretor (mensagem manual pausa a IA): não responde.
     // Visível no log para teste/automação — o "mudo" mais comum; resolve com "Retomar IA".
     if (existing?.ai_responding === false) {
-      if (isTestNumber || emEstagioAutomacao(lead?.status)) {
+      if (auditar || isTestNumber || emEstagioAutomacao(lead?.status)) {
         await logIaDiagnostico({
           telefone,
           instanceName,
