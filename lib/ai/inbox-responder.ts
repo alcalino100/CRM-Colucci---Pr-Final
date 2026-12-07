@@ -10,12 +10,14 @@ import {
 } from "./rules"
 import { consultarDisponibilidade, agendarOuRemarcar } from "./agenda-tools"
 import { generateAIResponse } from "./generateResponse"
+import { revisarResposta } from "./guardas"
 import { atualizarMemoria, lerMemoria, RECENTES_COM_RESUMO } from "./memoria"
 import { logger } from "@/lib/logger"
 import {
   db,
   MANUAL_PIPELINE_INSTANCES,
   chaveConversa,
+  logIaDiagnostico,
   registrarAnalytics,
   registrarResumoConversa,
 } from "./inbox-common"
@@ -257,7 +259,7 @@ export async function responderConversaIa({
       return `Ferramenta desconhecida: ${name}`
     }
 
-    const { message: aiResp, tokensUsed, model, custoUsd } = await generateAIResponse({
+    const { message: aiBruta, tokensUsed, model, custoUsd } = await generateAIResponse({
       aiId: AI_ID,
       userMessage,
       conversationHistory: (history || []).map((m) => ({ role: m.role, content: m.content })),
@@ -265,6 +267,13 @@ export async function responderConversaIa({
       memoria: memoria?.resumo,
       ...(usarAgenda ? { tools: AGENDA_TOOLS, onToolUse: onToolUseAgenda } : {}),
     })
+
+    // Guarda de saída: nada de chave/CPF/instruções internas indo para o cliente.
+    const revisao = revisarResposta(aiBruta)
+    const aiResp = revisao.ok ? revisao.texto : ""
+    if (!revisao.ok && String(aiBruta ?? "").trim()) {
+      await logIaDiagnostico({ telefone, instanceName, leadId: leadIdEfetivo ?? undefined, evento: "ia_resposta_bloqueada", titulo: "Resposta da IA bloqueada pela guarda de segurança", descricao: `A resposta ${revisao.motivo}. Nada foi enviado; a conversa segue no Inbox.` })
+    }
 
     // Nunca grava/envia resposta vazia (ex.: modelo só chamou ferramentas): evita "mensagem em branco" ao lead.
     if (!String(aiResp ?? "").trim()) {

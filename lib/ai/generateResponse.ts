@@ -4,6 +4,7 @@ import { SUPABASE_SERVER_KEY } from "@/lib/supabase/server-key"
 import { decryptToken } from "@/lib/encryption"
 import { AI_AGENTS_COLUMNS } from "@/lib/supabase/projections"
 import OpenAI from "openai"
+import { REGRAS_SEGURANCA } from "./guardas"
 import { chamarClaudeComFallback, custoClaudeUsd, CLAUDE_MODELO_PADRAO, CLAUDE_MODELOS_FALLBACK } from "./claude"
 
 let _aiDb: any = null
@@ -79,7 +80,7 @@ export async function generateAIResponse({ aiId, userMessage, conversationHistor
   }
 
   // Parte estável (cacheável) e parte variável (RAG + hora) separadas: o cache de prompt só funciona com prefixo idêntico.
-  let systemPrompt = (ai.system_prompt || "") + "\n\n" + (ai.additional_instructions || "")
+  let systemPrompt = (ai.system_prompt || "") + "\n\n" + (ai.additional_instructions || "") + "\n\n" + REGRAS_SEGURANCA
   const brand = (ai as any).brand_voice || ""
   if(brand) systemPrompt += `\n\nTom de voz: ${brand}`
   if(regrasSuplementares) systemPrompt += `\n\n${regrasSuplementares}`
