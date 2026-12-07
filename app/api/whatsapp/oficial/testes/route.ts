@@ -57,8 +57,8 @@ export async function POST(request: Request) {
       }
       if (cn.waba_id) {
         const conta = await situacaoDaConta(cn.waba_id)
-        if (!conta.ok) passo(`Forma de pagamento da conta`, false, `Não consegui consultar a conta ${cn.waba_id} na Meta: ${conta.erro}. Confira se o token tem acesso a essa WABA.`)
-        else if (conta.pagamento === null) passo(`Forma de pagamento da conta`, false, `A Meta não devolveu o campo de pagamento da WABA ${cn.waba_id} (sem forma de pagamento vinculada ou token sem permissão de cobrança).`)
+        if (!conta.ok) passo(`Consulta da conta (WABA ${cn.waba_id})`, false, `Não consegui consultar a conta na Meta: ${conta.erro}. Confira se o token tem acesso a essa WABA.`)
+        else if (conta.pagamento === null) passo(`Forma de pagamento da conta`, true, `A Meta não deixa este token ler a cobrança da WABA ${cn.waba_id} (normal fora de provedores BSP). Vale a linha "Pode enviar": se estiver liberada, o pagamento está certo.`)
         if (conta.ok && conta.pagamento !== null) passo(`Forma de pagamento da conta`, conta.pagamento, conta.pagamento ? "cadastrada" : "NÃO encontrada: sem ela a Meta aceita o envio mas não entrega (erro 131042). Cadastre em WhatsApp Manager › Cobrança.")
       }
       const st = explicarStatusNumero(r.statusNumero)
