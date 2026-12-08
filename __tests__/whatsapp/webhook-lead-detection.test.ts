@@ -173,3 +173,22 @@ describe("WhatsApp Webhook - Ad & CTWA Detection", () => {
     expect(extrairReferenciaDoTexto("ref Umuarama")).toBe("Umuarama")
   })
 })
+
+import { ehLidNaoResolvido } from "@/lib/whatsapp-webhook/contact-filters"
+import { numeroRealDoRegistro } from "@/lib/whatsapp-webhook/resolver-lid"
+
+describe("LID sem número real", () => {
+  it("usa senderPn quando a Evolution o envia", () => {
+    const msg = { key: { remoteJid: "260842004181186@lid", senderPn: "5517988119252@s.whatsapp.net" } }
+    expect(extrairTelefoneContato(msg).telefone).toBe("5517988119252")
+    expect(ehLidNaoResolvido(msg)).toBe(false)
+  })
+  it("marca como não resolvido quando só há o LID", () => {
+    expect(ehLidNaoResolvido({ key: { remoteJid: "260842004181186@lid" } })).toBe(true)
+    expect(ehLidNaoResolvido({ key: { remoteJid: "5518991610040@s.whatsapp.net" } })).toBe(false)
+  })
+  it("acha o número real em registros da Evolution", () => {
+    expect(numeroRealDoRegistro({ key: { remoteJid: "1@lid", remoteJidAlt: "5518991610040@s.whatsapp.net" } })).toBe("5518991610040")
+    expect(numeroRealDoRegistro({ remoteJid: "1@lid" })).toBe("")
+  })
+})
