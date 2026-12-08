@@ -50,6 +50,9 @@ export function extrairTelefoneContato(msg: Record<string, unknown> | null | und
   const participantAlt: string = String(key.participantAlt ?? msg?.participantAlt ?? "")
   const _participant: string = String(key.participant ?? msg?.participant ?? "")
   const sender: string = String(msg?.sender ?? "")
+  // Baileys 6/7 e algumas versões da Evolution trazem o número real em senderPn / participantPn.
+  const senderPn: string = String(key.senderPn ?? msg?.senderPn ?? "")
+  const participantPn: string = String(key.participantPn ?? msg?.participantPn ?? "")
 
   // Ignora grupos e transmissões
   if (remoteJid.includes("@g.us") || remoteJid.includes("broadcast")) {
@@ -71,6 +74,10 @@ export function extrairTelefoneContato(msg: Record<string, unknown> | null | und
     jidAlvo = participantAlt
   } else if (sender && sender.includes("@s.whatsapp.net")) {
     jidAlvo = sender
+  } else if (senderPn && senderPn.includes("@s.whatsapp.net")) {
+    jidAlvo = senderPn
+  } else if (participantPn && participantPn.includes("@s.whatsapp.net")) {
+    jidAlvo = participantPn
   } else if (remoteJidAlt && !remoteJidAlt.includes("@lid")) {
     jidAlvo = remoteJidAlt
   } else {
@@ -79,4 +86,11 @@ export function extrairTelefoneContato(msg: Record<string, unknown> | null | und
 
   const digits = onlyDigits(jidAlvo.split("@")[0])
   return { telefone: digits, remoteJid }
+}
+
+/** O identificador achado é um LID (id interno do WhatsApp), não um telefone: o contato novo ainda não foi resolvido. */
+export function ehLidNaoResolvido(msg: Record<string, unknown> | null | undefined): boolean {
+  const { telefone, remoteJid } = extrairTelefoneContato(msg)
+  if (!telefone || !remoteJid.includes("@lid")) return false
+  return remoteJid.split("@")[0].replace(/\D/g, "") === telefone
 }

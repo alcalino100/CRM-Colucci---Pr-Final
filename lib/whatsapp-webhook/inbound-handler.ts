@@ -29,7 +29,8 @@ async function handleAssistenteMensagemHumana(p: { telefone: string; texto: stri
     /* best-effort */
   }
 }
-import { isBlocked, isBlockedName, extrairTelefoneContato } from "./contact-filters"
+import { isBlocked, isBlockedName, extrairTelefoneContato, ehLidNaoResolvido } from "./contact-filters"
+import { resolverLid } from "./resolver-lid"
 import { detectAd } from "./ad-detection"
 import { camposMidia, preencherMidiaUrl, processarCorpoMidia } from "./media-helpers"
 import { encontrarLeadPorTelefone, transicaoRespostaAutomacao, reengajarOuCriarLeadTráfego } from "./lead-attribution"
@@ -47,8 +48,13 @@ export async function handleMessageUpsert(payload: Record<string, unknown> | nul
   const msg = (Array.isArray(payload?.data) ? payload.data[0] : payload?.data) as Record<string, unknown> | undefined
   if (!msg) return
 
-  const { telefone } = extrairTelefoneContato(msg)
+  let { telefone } = extrairTelefoneContato(msg)
   if (!telefone) return
+  // Contato novo em modo LID: sem resolver, o "telefone" seria o id interno do WhatsApp (15 dígitos) e o lead se perdia.
+  if (ehLidNaoResolvido(msg)) {
+    const real = await resolverLid(instanceName, extrairTelefoneContato(msg).remoteJid)
+    if (real) telefone = real
+  }
 
   // Descobre o corretor dono da instância logo no início (busca case-insensitive e sem espaços)
   // (limit(1) em vez de maybeSingle: se houver nomes duplicados o maybeSingle devolve erro e o lead se perdia)
