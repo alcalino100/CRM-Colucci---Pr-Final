@@ -62,6 +62,10 @@ function extDoMime(mime: string | null): string {
 // Pede à Evolution o conteúdo de uma mensagem de mídia (base64). Best-effort: retorna null
 // se a mídia já expirou ou a instância recusar.
 async function baixarMidiaBase64(instanceName: string, mensagemId: string): Promise<{ base64: string; mimeType: string | null } | null> {
+  if (instanceName.startsWith("waha:")) {
+    const { baixarMidiaWahaBase64 } = await import("@/lib/waha/midia")
+    return baixarMidiaWahaBase64(mensagemId)
+  }
   const cfg = evolutionConfig()
   if (!cfg.ok) return null
   try {

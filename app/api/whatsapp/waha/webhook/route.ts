@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { logger } from "@/lib/logger"
 import { segredoWebhookWaha } from "@/lib/waha/config"
 import { assinaturaWahaValida, converterEventoWaha } from "@/lib/waha/converter"
+import { guardarMidiaWaha, midiaDoEventoWaha } from "@/lib/waha/midia"
 import { handleConnectionUpdate } from "@/lib/whatsapp-webhook/connection-handler"
 import { handleMessageUpsert } from "@/lib/whatsapp-webhook/inbound-handler"
 
@@ -31,6 +32,9 @@ export async function POST(request: Request) {
 
   try {
     const convertido = converterEventoWaha(evento as Record<string, unknown>)
+    // Mídia: o link do arquivo só vem no webhook; guarda para o pipeline baixar (imagem, áudio p/ transcrição, documento).
+    const midia = midiaDoEventoWaha(evento)
+    if (midia) guardarMidiaWaha(midia)
     if (convertido) {
       if (convertido.event === "connection.update") await handleConnectionUpdate(convertido)
       else await handleMessageUpsert(convertido)
