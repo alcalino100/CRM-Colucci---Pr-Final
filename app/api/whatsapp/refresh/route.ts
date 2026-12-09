@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { evolutionConfig, mapConnectionState, onlyDigits, wsupabase } from "@/lib/whatsapp/server"
 import { logger } from "@/lib/logger"
+import { sincronizarInstanciaWaha } from "@/lib/waha/sincronizar"
+import { ehInstanciaWaha } from "@/lib/waha/config"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
 
 export const runtime = "nodejs"
@@ -32,6 +34,11 @@ export async function GET(request: Request) {
     .maybeSingle()
   const fallbackStatus: string = row?.status ?? "desconectado"
   const fallbackNumero: string | null = row?.numero ?? null
+
+  if (ehInstanciaWaha(instanceName)) {
+    const s = await sincronizarInstanciaWaha(instanceName, row?.status ?? null)
+    return NextResponse.json(s ? { status: s.status, numero: s.numero ?? fallbackNumero } : { status: fallbackStatus, numero: fallbackNumero, stale: true })
+  }
 
   const cfg = evolutionConfig()
   if (!cfg.ok) {

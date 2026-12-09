@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 import { evolutionConfig, mapConnectionState, notifyDisconnection, onlyDigits, wsupabase } from "@/lib/whatsapp/server"
+import { sincronizarInstanciaWaha } from "@/lib/waha/sincronizar"
+import { ehInstanciaWaha } from "@/lib/waha/config"
 import { exigirServicoOuSessao, negarAcesso } from "@/lib/auth/sessao"
 import { garantirWebhook } from "@/lib/whatsapp/webhook-config"
 import { extrairQr } from "@/lib/whatsapp/qr"
@@ -40,6 +42,11 @@ export async function sincronizarInstanciasWhatsApp() {
   const results = await Promise.allSettled(
     instancias.map(async (inst) => {
       const name = inst.instance_name
+      // Provedor WAHA: estado e webhook são do WAHA (configurados ao conectar); a Evolution não conhece a instância.
+      if (ehInstanciaWaha(name)) {
+        const s = await sincronizarInstanciaWaha(name, inst.status).catch(() => null)
+        return s ? { name, status: s.status, numero: s.numero ?? inst.numero, mudou: s.status !== inst.status } : { name, status: inst.status, unchanged: true }
+      }
       try {
         const res = await fetchWithTimeout(`${cfg.url}/instance/connectionState/${encodeURIComponent(name)}`, {
           headers: { apikey: cfg.key },
