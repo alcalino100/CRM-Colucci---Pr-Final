@@ -12,6 +12,8 @@ export function assinaturaWahaValida(corpoBruto: string, assinatura: string | nu
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+const MENSAGENS_DE_SISTEMA = new Set(["messageContextInfo", "senderKeyDistributionMessage", "protocolMessage"])
+
 const paraJidBaileys = (jid: string): string => jid.replace(/@c\.us$/, "@s.whatsapp.net")
 
 /** Estado da sessão WAHA → estado de conexão que o CRM já entende (open/connecting/close). */
@@ -46,6 +48,9 @@ export function converterEventoWaha(evento: Obj | null | undefined): Obj | null 
 
   const bruto: Obj | undefined = p._data && typeof p._data === "object" ? p._data : undefined
   if (bruto?.key && bruto?.message) {
+    // Mensagens só de sistema (sincronização ao reconectar, chaves de grupo) viravam balões vazios no Inbox.
+    const uteis = Object.keys(bruto.message).filter((k) => !MENSAGENS_DE_SISTEMA.has(k))
+    if (uteis.length === 0) return null
     return { event: "messages.upsert", instance, data: bruto }
   }
 
