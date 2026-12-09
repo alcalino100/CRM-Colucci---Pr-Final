@@ -154,6 +154,29 @@ export async function transicaoRespostaAutomacao(leadId: string, texto: string):
   }
 }
 
+/** Janela (horas) em que as respostas de uma conversa iniciada por anúncio ainda carregam a marca de "anúncio". */
+export const JANELA_CONVERSA_ANUNCIO_HORAS = 72
+
+/** Há conversa recente com o contato? Se sim, a mensagem é continuação e não um novo clique no anúncio. */
+export function conversaRecente(ultimaMensagemEm: string | Date | null | undefined, agora: Date = new Date(), horas = JANELA_CONVERSA_ANUNCIO_HORAS): boolean {
+  if (!ultimaMensagemEm) return false
+  const t = new Date(ultimaMensagemEm).getTime()
+  return Number.isFinite(t) && agora.getTime() - t < horas * 3600_000
+}
+
+async function ultimaMensagemDoContato(telefone: string): Promise<string | null> {
+  const ultimos8 = onlyDigits(telefone).slice(-8)
+  if (!ultimos8) return null
+  const { data } = await wsupabase
+    .from("whatsapp_mensagens")
+    .select("criado_em")
+    .ilike("telefone", `%${ultimos8}`)
+    .gte("criado_em", new Date(Date.now() - JANELA_CONVERSA_ANUNCIO_HORAS * 3600_000).toISOString())
+    .order("criado_em", { ascending: false })
+    .limit(1)
+  return (data?.[0]?.criado_em as string | undefined) ?? null
+}
+
 // Reengaja lead existente do corretor ou cria novo lead via anúncio / tráfego pago
 export async function reengajarOuCriarLeadTráfego(params: {
   telefone: string
@@ -238,6 +261,12 @@ export async function reengajarOuCriarLeadTráfego(params: {
 
   // Lead já existente DO MESMO CORRETOR
   if (mesmoCorretor && existenteDoCorretor) {
+    // A marca de anúncio do WhatsApp (Click-to-WhatsApp) vem em TODAS as respostas da conversa, não só no clique.
+    // Sem este filtro, cada "ok/obrigado" do cliente devolvia o lead para "Novo", desfazendo o trabalho do corretor,
+    // além de repetir observação, notificação e evento Lead para a Meta. Só um novo clique reengaja.
+    if (conversaRecente(await ultimaMensagemDoContato(telefone))) {
+      return { leadId: existenteDoCorretor.id }
+    }
     const refsAtuais = Array.isArray(existenteDoCorretor.referencias) ? existenteDoCorretor.referencias : []
     const refsAtualizadas = comRef(
       referenciaExtraida ? comRef(refsAtuais, { ref: referenciaExtraida, principal: true }) : refsAtuais,

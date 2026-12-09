@@ -192,3 +192,17 @@ describe("LID sem número real", () => {
     expect(numeroRealDoRegistro({ remoteJid: "1@lid" })).toBe("")
   })
 })
+
+import { conversaRecente } from "@/lib/whatsapp-webhook/lead-attribution"
+
+describe("Reengajamento só em novo clique de anúncio", () => {
+  const agora = new Date("2026-12-09T15:00:00Z")
+  it("resposta dentro de 72h é continuação da conversa", () => {
+    expect(conversaRecente("2026-12-09T13:42:00Z", agora)).toBe(true)
+    expect(conversaRecente("2026-12-07T15:30:00Z", agora)).toBe(true)
+  })
+  it("silêncio de mais de 72h ou sem histórico conta como novo clique", () => {
+    expect(conversaRecente("2026-12-06T14:00:00Z", agora)).toBe(false)
+    expect(conversaRecente(null, agora)).toBe(false)
+  })
+})
