@@ -208,6 +208,10 @@ export async function resolveNotifyTarget(): Promise<NotifyTarget | null> {
 export async function sendPresence(instanceName: string, telefone: string, presence: "composing" | "recording" | "paused" = "composing"): Promise<void> {
   try {
     if (instanceName.startsWith("oficial:")) return // a API oficial não tem "digitando" sem resposta associada
+    if (instanceName.startsWith("waha:")) {
+      const { presencaWaha } = await import("@/lib/waha/client")
+      return presencaWaha(instanceName, telefone, presence)
+    }
     const cfg = evolutionConfig()
     if (!cfg.ok || !instanceName || !telefone) return
     const ctrl = new AbortController()
@@ -231,6 +235,11 @@ export async function sendWhatsAppText(instanceName: string, number: string, tex
   if (instanceName.startsWith("oficial:")) {
     const { enviarTextoPorCanalOficial } = await import("@/lib/whatsapp-oficial/despacho")
     return enviarTextoPorCanalOficial(instanceName, onlyDigits(number), text)
+  }
+  // Provedor WAHA (instâncias "waha:<sessão>"): mesmo contrato de retorno.
+  if (instanceName.startsWith("waha:")) {
+    const { enviarTextoWaha } = await import("@/lib/waha/client")
+    return enviarTextoWaha(instanceName, number, text)
   }
   const cfg = evolutionConfig()
   if (!cfg.ok) return { ok: false, erro: "Integração WhatsApp não configurada." }
