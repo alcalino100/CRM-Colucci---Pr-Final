@@ -3,6 +3,8 @@ import { evolutionConfig, wsupabase } from "@/lib/whatsapp/server"
 import { logger } from "@/lib/logger"
 import { definirWebhook } from "@/lib/whatsapp/webhook-config"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
+import { conectarSessaoWaha } from "@/lib/waha/client"
+import { ehInstanciaWaha } from "@/lib/waha/config"
 import { estadoDaEvolution, extrairPairingCode, extrairQr, qrObsoleto } from "@/lib/whatsapp/qr"
 
 export const runtime = "nodejs"
@@ -30,9 +32,6 @@ export async function POST(request: Request) {
   const auth = exigirSessao(request)
   if (!auth.ok) return negarAcesso(auth)
 
-  const cfg = evolutionConfig()
-  if (!cfg.ok) return NextResponse.json({ error: "Integração WhatsApp não configurada." }, { status: 500 })
-
   let body: { instanceName?: string }
   try {
     body = await request.json()
@@ -41,6 +40,22 @@ export async function POST(request: Request) {
   }
   const instanceName = body.instanceName
   if (!instanceName) return NextResponse.json({ error: "Instância não informada." }, { status: 400 })
+
+  // Provedor WAHA: cria/inicia a sessão e devolve o QR pelo mesmo contrato da Evolution.
+  if (ehInstanciaWaha(instanceName)) {
+    const r = await conectarSessaoWaha(instanceName)
+    const agora = new Date().toISOString()
+    if (r.status === "conectado") {
+      await wsupabase.from("whatsapp_instancias").update({ qr_code: null, status: "conectado", ...(r.numero ? { numero: r.numero } : {}), atualizado_em: agora }).eq("instance_name", instanceName)
+      return NextResponse.json({ status: "conectado", qrCode: null })
+    }
+    if (!r.qrCode) return NextResponse.json({ error: r.erro ?? "O WAHA não gerou o QR Code. Aguarde alguns segundos e tente de novo." }, { status: 502 })
+    await wsupabase.from("whatsapp_instancias").update({ qr_code: r.qrCode, status: "conectando", atualizado_em: agora }).eq("instance_name", instanceName)
+    return NextResponse.json({ qrCode: r.qrCode, status: "conectando" })
+  }
+
+  const cfg = evolutionConfig()
+  if (!cfg.ok) return NextResponse.json({ error: "Integração WhatsApp não configurada." }, { status: 500 })
 
   try {
     // 1) Cria a instância (ignora caso já exista)

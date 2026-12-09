@@ -45,7 +45,8 @@ async function carregarInstancias(agora: Date): Promise<InstanciaParaAvaliar[]> 
     .select("instance_name, corretor_id, status, atualizado_em")
     .in("status", ["conectado", "conectando"])
   const ignoradas = instanciasIgnoradas()
-  const alvo = (instancias ?? []).filter((i) => !ignoradas.has(String(i.instance_name).toLowerCase()))
+  // Instâncias WAHA ficam fora: a avaliação de silêncio e o restart automático operam na Evolution.
+  const alvo = (instancias ?? []).filter((i) => !ignoradas.has(String(i.instance_name).toLowerCase()) && !String(i.instance_name).startsWith("waha:"))
   const desde = new Date(agora.getTime() - JANELA_MEDIA_DIAS * 86400_000).toISOString()
 
   return Promise.all(

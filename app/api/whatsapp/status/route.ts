@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server"
 import { evolutionConfig, mapConnectionState, notifyDisconnection, onlyDigits, wsupabase } from "@/lib/whatsapp/server"
+import { sincronizarInstanciaWaha } from "@/lib/waha/sincronizar"
+import { ehInstanciaWaha } from "@/lib/waha/config"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
 
 export const runtime = "nodejs"
@@ -32,6 +34,14 @@ export async function GET(request: Request) {
     .maybeSingle()
   let status: string = row?.status ?? "desconectado"
   let numero: string | null = row?.numero ?? null
+
+  // Provedor WAHA: o estado real vem do WAHA (a Evolution não conhece essa instância).
+  if (ehInstanciaWaha(instanceName)) {
+    const s = await sincronizarInstanciaWaha(instanceName, row?.status ?? null)
+    if (s) { status = s.status; numero = s.numero ?? numero }
+    const { data: atualW } = await wsupabase.from("whatsapp_instancias").select("qr_code").eq("instance_name", instanceName).maybeSingle()
+    return NextResponse.json({ status, numero, qrCode: status === "conectado" ? null : (atualW?.qr_code ?? row?.qr_code ?? null) })
+  }
 
   const cfg = evolutionConfig()
   if (cfg.ok) {

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server"
+import { desconectarSessaoWaha } from "@/lib/waha/client"
+import { ehInstanciaWaha } from "@/lib/waha/config"
 import { evolutionConfig, notifyDisconnection, wsupabase } from "@/lib/whatsapp/server"
 import { logger } from "@/lib/logger"
 import { exigirSessao, negarAcesso } from "@/lib/auth/sessao"
@@ -33,7 +35,10 @@ export async function POST(request: Request) {
 
   let evolutionErro: string | null = null
   const cfg = evolutionConfig()
-  if (cfg.ok) {
+  if (ehInstanciaWaha(instanceName)) {
+    const r = await desconectarSessaoWaha(instanceName)
+    if (!r.ok) evolutionErro = "Não foi possível confirmar a desconexão com o servidor, mas o WhatsApp foi marcado como desconectado no sistema."
+  } else if (cfg.ok) {
     try {
       await fetchWithTimeout(`${cfg.url}/instance/logout/${encodeURIComponent(instanceName)}`, {
         method: "DELETE",
