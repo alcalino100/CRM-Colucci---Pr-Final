@@ -1,3 +1,5 @@
+import { STATUS_LABEL } from "@/lib/labels"
+import type { LeadStatus } from "@/lib/mock-data"
 import type {
   EtapaJornada, EventoRow, JornadaCliente, LeadRow, LogRow, QualificacaoIA, VisitaRow,
 } from "./tipos"
@@ -124,6 +126,8 @@ export interface ExtraMontagem {
   conversaIAEm?: string | null
   /** Quando o lead entrou em "negociando". */
   negociandoEm?: string | null
+  /** ISO do "agora" (testes); padrão: relógio atual. Usado como fim da jornada de quem ainda não fechou. */
+  agora?: string
 }
 
 /** Monta a jornada de UM lead fechado a partir das fontes já carregadas. */
@@ -137,7 +141,9 @@ export function montarJornada(
 ): JornadaCliente {
   const corretor = ctx.nomeUsuario(lead.corretor_id)
   const campanha = ctx.nomeCampanha(lead.meta_campaign_id) ?? lead.utm_campaign ?? null
-  const fechadoEm = lead.fechado_em ?? lead.atualizado_em
+  const fechado = lead.status === "fechado"
+  const fechadoEm = fechado ? (lead.fechado_em ?? lead.atualizado_em) : null
+  const fim = fechadoEm ?? extra.agora ?? new Date().toISOString()
   const etapas: EtapaJornada[] = []
 
   // Entrada
@@ -255,7 +261,7 @@ export function montarJornada(
 
   // 7) Negociação
   const negociandoEm = menor(extra.negociandoEm, lead.negociando_em, primeiroEvento(eventos, "negociando")?.ocorrido_em)
-  if (negociandoEm && new Date(negociandoEm) <= new Date(fechadoEm)) {
+  if (negociandoEm && new Date(negociandoEm) <= new Date(fim)) {
     etapas.push({
       tipo: "negociacao",
       quando: negociandoEm,
@@ -267,16 +273,18 @@ export function montarJornada(
 
   // 8) Fechamento
   const ref = lead.ref_fechamento || lead.referencia_imovel || "—"
-  etapas.push({
-    tipo: "fechamento",
-    quando: fechadoEm,
-    titulo: "Fechamento",
-    descricao: lead.valor_proposta ? `Venda fechada por ${brl(lead.valor_proposta)}.` : "Venda fechada (valor não informado).",
-    detalhes: [
-      { rotulo: "Valor", valor: lead.valor_proposta ? brl(lead.valor_proposta) : "—" },
-      { rotulo: "Imóvel", valor: ref },
-    ],
-  })
+  if (fechado && fechadoEm) {
+    etapas.push({
+      tipo: "fechamento",
+      quando: fechadoEm,
+      titulo: "Fechamento",
+      descricao: lead.valor_proposta ? `Venda fechada por ${brl(lead.valor_proposta)}.` : "Venda fechada (valor não informado).",
+      detalhes: [
+        { rotulo: "Valor", valor: lead.valor_proposta ? brl(lead.valor_proposta) : "—" },
+        { rotulo: "Imóvel", valor: ref },
+      ],
+    })
+  }
 
   etapas.sort((a, b) => new Date(a.quando).getTime() - new Date(b.quando).getTime())
   etapas.forEach((e, i) => {
@@ -284,7 +292,7 @@ export function montarJornada(
   })
   const primeiroAtend = etapas.find((e) => e.tipo === "ia" || e.tipo === "aguardando" || e.tipo === "humano")
 
-  const dias = diasEntre(lead.criado_em, fechadoEm)
+  const dias = diasEntre(lead.criado_em, fim)
   const partes = [`${lead.nome} entrou em ${fmtData(lead.criado_em)}${campanha ? ` na campanha “${campanha}”` : ""} do corretor ${corretor}`]
   if (reatEm) partes.push("passou pela reativação de base")
   if (automacaoEm) partes.push("entrou na automação")
@@ -292,14 +300,17 @@ export function montarJornada(
   if (followupEm) partes.push("recebeu follow-up")
   if (aguardandoEm || assumiuEm) partes.push(`${dono} atendeu o cliente`)
   if (visitas.length) partes.push(`visita para ${fmtData(`${visitas[0].data}T12:00:00-03:00`)}`)
-  const resumo = `${partes.join(", ")}. Em ${fmtData(fechadoEm)} houve o fechamento${lead.valor_proposta ? ` no valor de ${brl(lead.valor_proposta)}` : ""} no imóvel ref. ${ref}, após ${dias} ${dias === 1 ? "dia" : "dias"}.`
+  const situacao = STATUS_LABEL[lead.status as LeadStatus] ?? lead.status
+  const resumo = fechado && fechadoEm
+    ? `${partes.join(", ")}. Em ${fmtData(fechadoEm)} houve o fechamento${lead.valor_proposta ? ` no valor de ${brl(lead.valor_proposta)}` : ""} no imóvel ref. ${ref}, após ${dias} ${dias === 1 ? "dia" : "dias"}.`
+    : `${partes.join(", ")}. Situação atual: ${situacao}, há ${dias} ${dias === 1 ? "dia" : "dias"} no CRM.`
 
   return {
     leadId: lead.id, nome: lead.nome, telefone: lead.telefone,
     corretorId: lead.corretor_id, corretorNome: corretor, campanha,
     origem: lead.origem || "—", imovelRef: ref, valor: lead.valor_proposta,
-    fechadoEm, entradaEm: lead.criado_em, diasCiclo: dias,
-    tempoTotalMs: Math.max(0, new Date(fechadoEm).getTime() - new Date(lead.criado_em).getTime()),
+    fechadoEm, fechado, situacao, entradaEm: lead.criado_em, diasCiclo: dias,
+    tempoTotalMs: Math.max(0, new Date(fim).getTime() - new Date(lead.criado_em).getTime()),
     primeiroAtendimentoMs: primeiroAtend ? Math.max(0, new Date(primeiroAtend.quando).getTime() - new Date(lead.criado_em).getTime()) : null,
     respostasIA, minutosEconomizados: respostasIA * MINUTOS_POR_RESPOSTA_IA,
     unificouCadastros: extra.unificouCadastros ?? false,

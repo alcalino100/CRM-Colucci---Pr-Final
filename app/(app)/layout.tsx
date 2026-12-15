@@ -53,7 +53,7 @@ const NAV: { href: string; label: string; icon: any; roles: Role[] }[] = [
   { href: "/dashboard-gestao", label: "Dashboard", icon: LayoutDashboard, roles: ["gestor"] },
   { href: "/cadastros", label: "Leads Cadastrados", icon: UserPlus, roles: ["gestor"] },
   { href: "/fechamento", label: "Fechamentos", icon: Handshake, roles: ["gestor"] },
-  { href: "/jornada-cliente", label: "Jornada do Cliente", icon: Route, roles: ["gestor"] },
+  { href: "/jornada-cliente", label: "Funil da Patricia", icon: Route, roles: ["gestor"] },
   { href: "/auditoria", label: "Auditoria de Leads", icon: ClipboardCheck, roles: ["gestor"] },
   { href: "/auditoria/registros", label: "Registros de Auditoria", icon: ScrollText, roles: ["gestor"] },
   { href: "/meta-ads", label: "Meta Ads", icon: BarChart3, roles: ["gestor"] },

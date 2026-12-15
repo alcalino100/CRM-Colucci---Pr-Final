@@ -151,3 +151,18 @@ describe("fluxo da Patricia", () => {
     expect(entrouNoFluxo({ automacaoEm: null, iaEm: null, followupEm: "x", aguardandoEm: null, passouPelaIA: false })).toBe(true)
   })
 })
+
+describe("lead que ainda não fechou", () => {
+  it("não gera etapa de fechamento e o resumo traz a situação atual", () => {
+    const j = montarJornada(
+      { ...lead, status: "negociando", fechado_em: null, observacoes: "", reativado_em: null },
+      [], [], [{ lead_id: "l1", event_type: "lead_moved_automacao", event_title: "x", created_at: "2026-10-03T12:00:00Z" }], ctx,
+      { agora: "2026-10-12T12:00:00Z" },
+    )
+    expect(j.fechado).toBe(false)
+    expect(j.fechadoEm).toBeNull()
+    expect(j.etapas.some((e) => e.tipo === "fechamento")).toBe(false)
+    expect(j.resumo).toContain("Situação atual: Negociando")
+    expect(j.diasCiclo).toBe(10)
+  })
+})

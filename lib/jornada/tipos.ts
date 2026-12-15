@@ -36,7 +36,11 @@ export interface JornadaCliente {
   origem: string
   imovelRef: string
   valor: number | null
-  fechadoEm: string
+  /** Null enquanto o lead não fechou. */
+  fechadoEm: string | null
+  fechado: boolean
+  /** Etapa atual do lead, por extenso (ex.: "Aguardando Atendimento"). */
+  situacao: string
   entradaEm: string
   diasCiclo: number
   /** Chegada → fechamento em milissegundos (tempo exato). */
