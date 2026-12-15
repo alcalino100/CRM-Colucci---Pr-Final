@@ -1,0 +1,171 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { Route, Banknote, Timer, Bot, Users } from "lucide-react"
+import { RequireGestor } from "@/components/RequireGestor"
+import { PageHeading } from "@/components/ui/page-heading"
+import { Card, CardContent, Badge, Select, Skeleton } from "@/components/ui/primitives"
+import { TimelineCliente } from "@/components/jornada/TimelineCliente"
+import { brl } from "@/lib/labels"
+import { cn } from "@/lib/utils"
+import { fmtData, diasEntre } from "@/lib/jornada/montar"
+import type { JornadaCliente } from "@/lib/jornada/tipos"
+
+type Resposta = { ok: boolean; jornadas?: JornadaCliente[]; eventosDisponiveis?: boolean; erro?: string }
+
+export default function JornadaClientePage() {
+  return (
+    <RequireGestor>
+      <Conteudo />
+    </RequireGestor>
+  )
+}
+
+function Conteudo() {
+  const [dados, setDados] = useState<JornadaCliente[] | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [semEventos, setSemEventos] = useState(false)
+  const [busca, setBusca] = useState("")
+  const [corretor, setCorretor] = useState("todos")
+  const [periodo, setPeriodo] = useState("todos")
+  const [selId, setSelId] = useState<string | null>(null)
+
+  useEffect(() => {
+    let vivo = true
+    fetch("/api/jornada")
+      .then((r) => r.json() as Promise<Resposta>)
+      .then((r) => {
+        if (!vivo) return
+        if (!r.ok) return setErro(r.erro ?? "Erro ao carregar.")
+        setDados(r.jornadas ?? [])
+        setSemEventos(r.eventosDisponiveis === false)
+      })
+      .catch(() => vivo && setErro("Erro de conexão ao carregar a jornada."))
+    return () => { vivo = false }
+  }, [])
+
+  const corretores = useMemo(() => Array.from(new Set((dados ?? []).map((j) => j.corretorNome))).sort(), [dados])
+
+  const lista = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    const agora = new Date().toISOString()
+    return (dados ?? []).filter((j) => {
+      if (corretor !== "todos" && j.corretorNome !== corretor) return false
+      if (periodo !== "todos" && diasEntre(j.fechadoEm, agora) > Number(periodo)) return false
+      return !q || `${j.nome} ${j.telefone} ${j.imovelRef} ${j.campanha ?? ""}`.toLowerCase().includes(q)
+    })
+  }, [dados, busca, corretor, periodo])
+
+  const sel = lista.find((j) => j.leadId === selId) ?? lista[0] ?? null
+
+  const kpis = useMemo(() => {
+    const n = lista.length
+    const total = lista.reduce((s, j) => s + (j.valor ?? 0), 0)
+    const ciclo = n ? Math.round(lista.reduce((s, j) => s + j.diasCiclo, 0) / n) : 0
+    const ia = lista.filter((j) => j.passouPelaIA).length
+    return { n, total, ciclo, iaPct: n ? Math.round((ia / n) * 100) : 0, ia }
+  }, [lista])
+
+  if (erro) return <p className="py-16 text-center text-muted-foreground">{erro}</p>
+  if (!dados) {
+    return (
+      <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
+        <Skeleton className="h-96 w-full" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <PageHeading title="Jornada do Cliente" subtitle="Do primeiro contato ao fechamento: campanha, reativação, IA, atendimento humano e visita de cada cliente que comprou." />
+
+      {semEventos && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          O histórico de etapas ainda não está ativo (migration 034 pendente). A jornada abaixo usa só os dados já existentes e pode estar incompleta.
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi icon={Users} label="Clientes que compraram" value={String(kpis.n)} />
+        <Kpi icon={Banknote} label="Valor vendido" value={brl(kpis.total)} accent />
+        <Kpi icon={Timer} label="Ciclo médio" value={`${kpis.ciclo} dias`} />
+        <Kpi icon={Bot} label="Passaram pela IA" value={`${kpis.iaPct}%`} sub={`${kpis.ia} de ${kpis.n}`} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, telefone, ref ou campanha..."
+          className="w-72 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+        <Select value={corretor} onChange={(e) => setCorretor(e.target.value)} aria-label="Filtrar por corretor" className="w-52">
+          <option value="todos">Todos os corretores</option>
+          {corretores.map((c) => <option key={c}>{c}</option>)}
+        </Select>
+        <Select value={periodo} onChange={(e) => setPeriodo(e.target.value)} aria-label="Período do fechamento" className="w-48">
+          <option value="todos">Todo o período</option>
+          <option value="30">Fechou nos últimos 30 dias</option>
+          <option value="90">Fechou nos últimos 90 dias</option>
+        </Select>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_1fr]">
+        <Card className="overflow-hidden">
+          <div className="max-h-[640px] overflow-auto">
+            {lista.length === 0 ? (
+              <p className="p-8 text-center text-sm text-muted-foreground">Nenhum cliente encontrado.</p>
+            ) : lista.map((j) => (
+              <button key={j.leadId} onClick={() => setSelId(j.leadId)}
+                className={cn("flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition hover:bg-muted/50", sel?.leadId === j.leadId && "bg-primary/5 shadow-[inset_3px_0_0_var(--color-primary)]")}>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{j.nome.charAt(0).toUpperCase()}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{j.nome}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{j.corretorNome} · {j.imovelRef}</span>
+                </span>
+                <span className="text-right text-xs">
+                  <span className="block font-semibold text-emerald-700">{brl(j.valor ?? undefined)}</span>
+                  <span className="text-muted-foreground">{fmtData(j.fechadoEm)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        {sel && (
+          <Card>
+            <CardContent className="flex flex-col gap-4 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl font-semibold">{sel.nome}</h2>
+                  <p className="text-sm text-muted-foreground">{sel.telefone} · {sel.origem}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="slate">Corretor: {sel.corretorNome}</Badge>
+                  <Badge variant="green">{brl(sel.valor ?? undefined)}</Badge>
+                  <Badge variant="blue">{sel.diasCiclo} {sel.diasCiclo === 1 ? "dia" : "dias"} de ciclo</Badge>
+                </div>
+              </div>
+              <p className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-sm leading-relaxed">{sel.resumo}</p>
+              <TimelineCliente etapas={sel.etapas} />
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Kpi({ icon: Icon, label, value, sub, accent }: { icon: typeof Route; label: string; value: string; sub?: string; accent?: boolean }) {
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-4 p-4 pt-5">
+        <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl ring-1", accent ? "bg-accent/10 text-accent ring-accent/25" : "bg-primary/10 text-primary ring-primary/25")}>
+          <Icon className="size-5" />
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-xs text-muted-foreground">{label}</p>
+          <p className="truncate font-display text-xl font-bold tabular-nums">{value}</p>
+          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
