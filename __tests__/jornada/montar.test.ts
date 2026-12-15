@@ -7,7 +7,7 @@ const lead: LeadRow = {
   observacoes: "[QUALIFICAÇÃO IA — 19/10/2026] Lead pronto\nImóvel de interesse: 2 dorm. Mooca\nValor: R$ 700-800 mil | Região: Mooca | Tipo: Apartamento\nPagamento: Financiamento | Prazo: 60 dias\nPontos negativos/pendências: Quer vaga dupla; Pede desconto\nResumo: Quer 2 dorm. na Mooca",
   corretor_id: "u1", gestor_responsavel: null, meta_campaign_id: "c1", utm_campaign: null,
   referencia_imovel: "AP-2041", ref_fechamento: "AP-2041", valor_proposta: 782000,
-  criado_em: "2026-10-02T12:00:00Z", fechado_em: "2026-12-09T20:00:00Z", atualizado_em: "2026-12-09T20:00:00Z",
+  criado_em: "2026-10-02T12:00:00Z", fechado_em: "2026-12-09T20:00:00Z", negociando_em: null, atualizado_em: "2026-12-09T20:00:00Z",
   reativado_em: "2026-10-19T13:00:00Z", reativacoes_count: 1,
 }
 const ctx = {
@@ -41,11 +41,12 @@ describe("montarJornada", () => {
       [{ lead_id: "l1", event_type: "ia_handoff_humano", event_title: "x", created_at: "2026-10-19T13:40:00Z" }],
       ctx,
     )
-    expect(j.etapas.map((e) => e.tipo)).toEqual(["entrada", "reativacao", "ia", "humano", "visita", "fechamento"])
+    expect(j.etapas.map((e) => e.tipo)).toEqual(["entrada", "reativacao", "ia", "aguardando", "visita", "fechamento"])
     expect(j.passouPelaIA).toBe(true)
     expect(j.diasCiclo).toBe(68)
     expect(j.etapas[0].titulo).toBe("Entrou na campanha")
-    expect(j.etapas[3].titulo).toBe("Patricia assumiu a conversa")
+    expect(j.etapas[3].titulo).toBe("Aguardando atendimento")
+    expect(j.etapas[3].detalhes[0].valor).toBe("Patricia")
     expect(j.resumo).toContain("Mooca Lançamento")
     expect(j.resumo).toContain("AP-2041")
     expect(j.resumo).toContain("R$")
@@ -112,5 +113,41 @@ describe("tempo e economia da IA", () => {
   it("pausa manual da IA conta como entrada do atendimento humano", () => {
     const j = montarJornada({ ...lead, observacoes: "", reativado_em: null }, [], [], [{ lead_id: "l1", event_type: "ia_pausada_mensagem_manual", event_title: "x", created_at: "2026-10-02T12:05:00Z" }], ctx)
     expect(j.etapas.some((e) => e.tipo === "humano")).toBe(true)
+  })
+})
+
+import { entrouNoFluxo } from "@/lib/jornada/montar"
+
+describe("fluxo da Patricia", () => {
+  const base = { ...lead, observacoes: "", reativado_em: null }
+  it("job de automação marca o cliente como do fluxo e cria a etapa", () => {
+    const j = montarJornada(base, [], [], [], ctx, { primeiraAutomacaoEm: "2026-10-03T12:00:00Z" })
+    expect(j.noFluxo).toBe(true)
+    expect(j.etapas.some((e) => e.tipo === "automacao")).toBe(true)
+  })
+  it("mensagem manual isolada NÃO conta como fluxo", () => {
+    const j = montarJornada(base, [], [], [{ lead_id: "l1", event_type: "ia_pausada_mensagem_manual", event_title: "x", created_at: "2026-10-02T12:05:00Z" }], ctx)
+    expect(j.noFluxo).toBe(false)
+  })
+  it("monta a sequência automação → IA → follow-up → aguardando → humano → visita → negociação → fechamento", () => {
+    const j = montarJornada(
+      { ...base, negociando_em: "2026-11-20T12:00:00Z" },
+      [{ lead_id: "l1", data: "2026-11-10", horario: "10:00:00", referencias: "AP-2041", corretor_id: "u1" }],
+      [],
+      [
+        { lead_id: "l1", event_type: "lead_moved_automacao", event_title: "x", created_at: "2026-10-03T12:00:00Z" },
+        { lead_id: "l1", event_type: "lead_moved_followup", event_title: "x", created_at: "2026-10-10T12:00:00Z" },
+        { lead_id: "l1", event_type: "ia_handoff_humano", event_title: "x", created_at: "2026-10-12T12:00:00Z" },
+        { lead_id: "l1", event_type: "ia_pausada_mensagem_manual", event_title: "x", created_at: "2026-10-12T13:00:00Z" },
+      ],
+      ctx,
+      { conversaIAEm: "2026-10-04T12:00:00Z" },
+    )
+    expect(j.etapas.map((e) => e.tipo)).toEqual(["entrada", "automacao", "ia", "followup", "aguardando", "humano", "visita", "negociacao", "fechamento"])
+    expect(j.noFluxo).toBe(true)
+  })
+  it("entrouNoFluxo exige algum sinal real", () => {
+    expect(entrouNoFluxo({ automacaoEm: null, iaEm: null, followupEm: null, aguardandoEm: null, passouPelaIA: false })).toBe(false)
+    expect(entrouNoFluxo({ automacaoEm: null, iaEm: null, followupEm: "x", aguardandoEm: null, passouPelaIA: false })).toBe(true)
   })
 })

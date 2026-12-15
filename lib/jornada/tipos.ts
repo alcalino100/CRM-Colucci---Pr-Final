@@ -1,6 +1,6 @@
 // Tipos da Jornada do Cliente (linha do tempo de quem comprou).
 
-export type TipoEtapaJornada = "entrada" | "reativacao" | "ia" | "humano" | "visita" | "fechamento"
+export type TipoEtapaJornada = "entrada" | "reativacao" | "automacao" | "ia" | "followup" | "aguardando" | "humano" | "visita" | "negociacao" | "fechamento"
 
 export interface QualificacaoIA {
   interesse?: string
@@ -49,6 +49,8 @@ export interface JornadaCliente {
   minutosEconomizados: number
   /** true quando havia outro cadastro do mesmo telefone e a jornada foi unificada. */
   unificouCadastros: boolean
+  /** Entrou no fluxo da Patricia (automação → IA → follow-up → aguardando atendimento). */
+  noFluxo: boolean
   passouPelaIA: boolean
   etapas: EtapaJornada[]
   resumo: string
@@ -71,6 +73,7 @@ export interface LeadRow {
   valor_proposta: number | null
   criado_em: string
   fechado_em: string | null
+  negociando_em: string | null
   atualizado_em: string
   reativado_em: string | null
   reativacoes_count: number | null

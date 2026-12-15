@@ -1,6 +1,6 @@
 "use client"
 
-import { Megaphone, RefreshCw, Bot, UserRound, CalendarCheck, Trophy } from "lucide-react"
+import { Megaphone, RefreshCw, Bot, UserRound, CalendarCheck, Trophy, Workflow, Repeat, Hourglass, Handshake } from "lucide-react"
 import type { EtapaJornada, TipoEtapaJornada } from "@/lib/jornada/tipos"
 import { fmtData, fmtHora } from "@/lib/jornada/montar"
 import { cn } from "@/lib/utils"
@@ -8,6 +8,10 @@ import { cn } from "@/lib/utils"
 const VISUAL: Record<TipoEtapaJornada, { icon: typeof Bot; cor: string }> = {
   entrada: { icon: Megaphone, cor: "bg-sky-100 text-sky-700 ring-sky-200" },
   reativacao: { icon: RefreshCw, cor: "bg-violet-100 text-violet-700 ring-violet-200" },
+  automacao: { icon: Workflow, cor: "bg-blue-100 text-blue-700 ring-blue-200" },
+  followup: { icon: Repeat, cor: "bg-orange-100 text-orange-700 ring-orange-200" },
+  aguardando: { icon: Hourglass, cor: "bg-rose-100 text-rose-700 ring-rose-200" },
+  negociacao: { icon: Handshake, cor: "bg-cyan-100 text-cyan-700 ring-cyan-200" },
   ia: { icon: Bot, cor: "bg-teal-100 text-teal-700 ring-teal-200" },
   humano: { icon: UserRound, cor: "bg-amber-100 text-amber-700 ring-amber-200" },
   visita: { icon: CalendarCheck, cor: "bg-indigo-100 text-indigo-700 ring-indigo-200" },

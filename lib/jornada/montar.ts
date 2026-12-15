@@ -42,6 +42,7 @@ export function unirLeads(principal: LeadRow, outros: LeadRow[]): LeadRow {
     utm_campaign: todos.find((l) => l.utm_campaign)?.utm_campaign ?? null,
     referencia_imovel: principal.referencia_imovel || primeiro.referencia_imovel,
     observacoes: todos.map((l) => l.observacoes ?? "").filter(Boolean).join("\n"),
+    negociando_em: todos.map((l) => l.negociando_em).filter(Boolean).sort()[0] ?? null,
     reativado_em: todos.map((l) => l.reativado_em).filter(Boolean).sort()[0] ?? null,
     reativacoes_count: todos.reduce((n, l) => n + (l.reativacoes_count ?? 0), 0),
   }
@@ -100,7 +101,30 @@ export interface ContextoMontagem {
   nomeCampanha: (id: string | null | undefined) => string | null
 }
 
-const ETAPAS_IA = new Set(["atendimento_ia"])
+const menor = (...xs: (string | null | undefined)[]) => xs.filter((x): x is string => Boolean(x)).sort()[0] ?? null
+const primeiroEvento = (eventos: EventoRow[], ...status: string[]) =>
+  eventos.find((e) => e.status_novo && status.includes(e.status_novo))
+const primeiroLog = (logs: LogRow[], ...tipos: string[]) => logs.find((l) => tipos.includes(l.event_type))
+
+/**
+ * Entrou no fluxo da Patricia? (automação → atendimento IA → follow-up → aguardando atendimento).
+ * Basta UM sinal em qualquer cadastro do cliente: job de automação, conversa da IA, log de movimentação
+ * do fluxo, ou passagem por essas etapas no histórico. Mensagem manual isolada NÃO conta.
+ */
+export function entrouNoFluxo(s: { automacaoEm: string | null; iaEm: string | null; followupEm: string | null; aguardandoEm: string | null; passouPelaIA: boolean }): boolean {
+  return Boolean(s.automacaoEm || s.iaEm || s.followupEm || s.aguardandoEm || s.passouPelaIA)
+}
+
+export interface ExtraMontagem {
+  respostasIA?: number
+  unificouCadastros?: boolean
+  /** Primeira mensagem/job de automação do cliente (qualquer cadastro). */
+  primeiraAutomacaoEm?: string | null
+  /** Início da primeira conversa da IA com o cliente. */
+  conversaIAEm?: string | null
+  /** Quando o lead entrou em "negociando". */
+  negociandoEm?: string | null
+}
 
 /** Monta a jornada de UM lead fechado a partir das fontes já carregadas. */
 export function montarJornada(
@@ -109,14 +133,14 @@ export function montarJornada(
   eventos: EventoRow[],
   logs: LogRow[],
   ctx: ContextoMontagem,
-  extra: { respostasIA?: number; unificouCadastros?: boolean } = {},
+  extra: ExtraMontagem = {},
 ): JornadaCliente {
   const corretor = ctx.nomeUsuario(lead.corretor_id)
   const campanha = ctx.nomeCampanha(lead.meta_campaign_id) ?? lead.utm_campaign ?? null
   const fechadoEm = lead.fechado_em ?? lead.atualizado_em
   const etapas: EtapaJornada[] = []
 
-  // 1) Entrada
+  // Entrada
   const entradaDet = [{ rotulo: "Corretor", valor: corretor }]
   if (campanha) entradaDet.unshift({ rotulo: "Campanha", valor: campanha })
   if (lead.referencia_imovel) entradaDet.push({ rotulo: "Imóvel", valor: lead.referencia_imovel })
@@ -130,9 +154,8 @@ export function montarJornada(
     detalhes: entradaDet,
   })
 
-  // 2) Reativação de base
-  const logsReat = logs.filter((l) => /reativ/.test(l.event_type))
-  const reatEm = lead.reativado_em ?? logsReat[0]?.created_at ?? null
+  // Reativação de base
+  const reatEm = lead.reativado_em ?? logs.find((l) => /reativ/.test(l.event_type))?.created_at ?? null
   if (reatEm) {
     etapas.push({
       tipo: "reativacao",
@@ -143,50 +166,106 @@ export function montarJornada(
     })
   }
 
-  // 3) IA (entrada em atendimento_ia, ou handoff registrado pela IA, ou bloco de qualificação)
-  const evIA = eventos.find((e) => e.status_novo && ETAPAS_IA.has(e.status_novo))
-  const handoff = logs.find((l) => l.event_type === "ia_handoff_humano")
+  // 1) Automação
+  const automacaoEm = menor(
+    extra.primeiraAutomacaoEm,
+    primeiroLog(logs, "lead_moved_automacao")?.created_at,
+    primeiroEvento(eventos, "em_automacao")?.ocorrido_em,
+  )
+  if (automacaoEm) {
+    etapas.push({
+      tipo: "automacao",
+      quando: automacaoEm,
+      titulo: "Entrou na automação",
+      descricao: "O cliente entrou no fluxo automático e recebeu a primeira mensagem.",
+      detalhes: [],
+    })
+  }
+
+  // 2) Atendimento da IA
+  const handoff = primeiroLog(logs, "ia_handoff_humano")
   const qual = extrairQualificacao(lead.observacoes)
-  const passouPelaIA = Boolean(evIA || handoff || qual || (extra.respostasIA ?? 0) > 0)
+  const respostasIA = extra.respostasIA ?? 0
+  const iaEm = menor(
+    primeiroEvento(eventos, "atendimento_ia")?.ocorrido_em,
+    extra.conversaIAEm,
+    primeiroLog(logs, "lead_resgatado_atendimento_ia")?.created_at,
+  )
+  const passouPelaIA = Boolean(iaEm || handoff || qual || respostasIA > 0)
   if (passouPelaIA) {
-    const quando = evIA?.ocorrido_em ?? handoff?.created_at ?? lead.criado_em
     etapas.push({
       tipo: "ia",
-      quando,
+      quando: iaEm ?? handoff?.created_at ?? automacaoEm ?? lead.criado_em,
       titulo: "IA atendeu",
       descricao: qual?.q.resumo ?? (qual ? "A IA qualificou o interesse do cliente." : "A IA fez o primeiro atendimento."),
       detalhes: qual ? chipsQualificacao(qual.q) : [],
     })
   }
 
-  // 4) Conversa humana: primeira entrada em atendimento_humano (ou handoff da IA)
-  const evHum = eventos.find((e) => e.status_novo === "atendimento_humano")
-  const pausaManual = logs.find((l) => l.event_type === "ia_pausada_mensagem_manual")
-  const quandoHum = evHum?.ocorrido_em ?? handoff?.created_at ?? pausaManual?.created_at
-  if (quandoHum) {
-    const quem = ctx.nomeUsuario(evHum?.responsavel_id ?? lead.corretor_id)
+  // 3) Follow-up
+  const followupEm = menor(primeiroLog(logs, "lead_moved_followup")?.created_at, primeiroEvento(eventos, "em_followup")?.ocorrido_em)
+  if (followupEm) {
     etapas.push({
-      tipo: "humano",
-      quando: quandoHum,
-      titulo: `${quem} assumiu a conversa`,
-      descricao: passouPelaIA ? "A IA entregou o cliente já qualificado para atendimento humano." : "Atendimento humano direto, sem passagem pela IA.",
-      detalhes: [{ rotulo: "Responsável", valor: quem }],
+      tipo: "followup",
+      quando: followupEm,
+      titulo: "Follow-up",
+      descricao: "O cliente não respondeu a tempo e entrou na régua de follow-up.",
+      detalhes: [],
     })
   }
 
-  // 5) Visitas
+  // 4) Aguardando atendimento (Patricia ou corretor)
+  const evAguardando = primeiroEvento(eventos, "atendimento_humano")
+  const aguardandoEm = menor(evAguardando?.ocorrido_em, handoff?.created_at)
+  const dono = ctx.nomeUsuario(evAguardando?.responsavel_id ?? lead.corretor_id)
+  if (aguardandoEm) {
+    etapas.push({
+      tipo: "aguardando",
+      quando: aguardandoEm,
+      titulo: "Aguardando atendimento",
+      descricao: passouPelaIA ? `A IA entregou o cliente já qualificado e ele aguardou ${dono}.` : `O cliente ficou aguardando atendimento de ${dono}.`,
+      detalhes: [{ rotulo: "Responsável", valor: dono }],
+    })
+  }
+
+  // 5) Humano assumiu (primeira mensagem manual depois da fila; sem fila, a primeira mensagem manual)
+  const pausas = logs.filter((l) => l.event_type === "ia_pausada_mensagem_manual").map((l) => l.created_at).sort()
+  const assumiuEm = (aguardandoEm ? pausas.find((t) => t >= aguardandoEm) : pausas[0]) ?? null
+  if (assumiuEm) {
+    etapas.push({
+      tipo: "humano",
+      quando: assumiuEm,
+      titulo: `${dono} assumiu a conversa`,
+      descricao: "Atendimento humano em andamento.",
+      detalhes: [{ rotulo: "Responsável", valor: dono }],
+    })
+  }
+
+  // 6) Visitas
   for (const v of [...visitas].sort((a, b) => a.data.localeCompare(b.data))) {
     const hora = (v.horario ?? "").slice(0, 5)
     etapas.push({
       tipo: "visita",
       quando: `${v.data}T${hora || "12:00"}:00-03:00`,
-      titulo: "Visita",
+      titulo: "Visita agendada",
       descricao: `Visita marcada para ${fmtData(`${v.data}T12:00:00-03:00`)}${hora ? ` às ${hora}` : ""}.`,
       detalhes: v.referencias ? [{ rotulo: "Imóvel", valor: v.referencias }] : [],
     })
   }
 
-  // 6) Fechamento
+  // 7) Negociação
+  const negociandoEm = menor(extra.negociandoEm, lead.negociando_em, primeiroEvento(eventos, "negociando")?.ocorrido_em)
+  if (negociandoEm && new Date(negociandoEm) <= new Date(fechadoEm)) {
+    etapas.push({
+      tipo: "negociacao",
+      quando: negociandoEm,
+      titulo: "Negociação",
+      descricao: "Proposta em negociação com o cliente.",
+      detalhes: lead.valor_proposta ? [{ rotulo: "Proposta", valor: brl(lead.valor_proposta) }] : [],
+    })
+  }
+
+  // 8) Fechamento
   const ref = lead.ref_fechamento || lead.referencia_imovel || "—"
   etapas.push({
     tipo: "fechamento",
@@ -203,14 +282,15 @@ export function montarJornada(
   etapas.forEach((e, i) => {
     if (i > 0) e.desdeAnterior = fmtTempo(Math.max(0, new Date(e.quando).getTime() - new Date(etapas[i - 1].quando).getTime()))
   })
-  const primeiroAtend = etapas.find((e) => e.tipo === "ia" || e.tipo === "humano")
-  const respostasIA = extra.respostasIA ?? 0
+  const primeiroAtend = etapas.find((e) => e.tipo === "ia" || e.tipo === "aguardando" || e.tipo === "humano")
 
   const dias = diasEntre(lead.criado_em, fechadoEm)
   const partes = [`${lead.nome} entrou em ${fmtData(lead.criado_em)}${campanha ? ` na campanha “${campanha}”` : ""} do corretor ${corretor}`]
   if (reatEm) partes.push("passou pela reativação de base")
+  if (automacaoEm) partes.push("entrou na automação")
   if (passouPelaIA) partes.push(qual?.q.resumo ? `foi atendido pela IA (${qual.q.resumo})` : "foi atendido pela IA")
-  if (quandoHum) partes.push(`${ctx.nomeUsuario(evHum?.responsavel_id ?? lead.corretor_id)} conversou com o cliente`)
+  if (followupEm) partes.push("recebeu follow-up")
+  if (aguardandoEm || assumiuEm) partes.push(`${dono} atendeu o cliente`)
   if (visitas.length) partes.push(`visita para ${fmtData(`${visitas[0].data}T12:00:00-03:00`)}`)
   const resumo = `${partes.join(", ")}. Em ${fmtData(fechadoEm)} houve o fechamento${lead.valor_proposta ? ` no valor de ${brl(lead.valor_proposta)}` : ""} no imóvel ref. ${ref}, após ${dias} ${dias === 1 ? "dia" : "dias"}.`
 
@@ -223,6 +303,7 @@ export function montarJornada(
     primeiroAtendimentoMs: primeiroAtend ? Math.max(0, new Date(primeiroAtend.quando).getTime() - new Date(lead.criado_em).getTime()) : null,
     respostasIA, minutosEconomizados: respostasIA * MINUTOS_POR_RESPOSTA_IA,
     unificouCadastros: extra.unificouCadastros ?? false,
+    noFluxo: entrouNoFluxo({ automacaoEm, iaEm, followupEm, aguardandoEm, passouPelaIA }),
     passouPelaIA, etapas, resumo,
   }
 }
