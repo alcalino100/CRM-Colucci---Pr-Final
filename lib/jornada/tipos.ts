@@ -22,6 +22,8 @@ export interface EtapaJornada {
   descricao: string
   /** Pares rótulo/valor mostrados como chips. */
   detalhes: { rotulo: string; valor: string }[]
+  /** Tempo desde a etapa anterior, já formatado ("12 min", "3 dias"). Vazio na primeira. */
+  desdeAnterior?: string
 }
 
 export interface JornadaCliente {
@@ -37,6 +39,16 @@ export interface JornadaCliente {
   fechadoEm: string
   entradaEm: string
   diasCiclo: number
+  /** Chegada → fechamento em milissegundos (tempo exato). */
+  tempoTotalMs: number
+  /** Chegada → primeiro atendimento (IA ou humano) em ms; null se não houver registro. */
+  primeiroAtendimentoMs: number | null
+  /** Respostas que a IA enviou ao cliente. */
+  respostasIA: number
+  /** Estimativa de tempo de equipe poupado pela IA, em minutos. */
+  minutosEconomizados: number
+  /** true quando havia outro cadastro do mesmo telefone e a jornada foi unificada. */
+  unificouCadastros: boolean
   passouPelaIA: boolean
   etapas: EtapaJornada[]
   resumo: string

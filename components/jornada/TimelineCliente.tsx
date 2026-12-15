@@ -25,6 +25,7 @@ export function TimelineCliente({ etapas }: { etapas: EtapaJornada[] }) {
             <div className="pt-2 text-right text-xs text-muted-foreground">
               <p className="text-sm font-semibold text-foreground">{fmtData(e.quando)}</p>
               {e.tipo !== "reativacao" && <p>{fmtHora(e.quando)}</p>}
+              {e.desdeAnterior && <p className="mt-1 inline-block rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/70">+{e.desdeAnterior}</p>}
             </div>
             <div className="flex flex-col items-center">
               <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full ring-1", cor)}><Icon className="size-4" /></span>
