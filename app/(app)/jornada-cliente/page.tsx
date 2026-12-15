@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { fmtData, diasEntre, fmtTempo, fmtMinutos, MINUTOS_POR_RESPOSTA_IA } from "@/lib/jornada/montar"
 import type { JornadaCliente } from "@/lib/jornada/tipos"
 
-type Resposta = { ok: boolean; jornadas?: JornadaCliente[]; eventosDisponiveis?: boolean; erro?: string; error?: string }
+type Resposta = { ok: boolean; jornadas?: JornadaCliente[]; totalNoFluxo?: number; eventosDisponiveis?: boolean; erro?: string; error?: string }
 
 export default function JornadaClientePage() {
   return (
@@ -28,6 +28,7 @@ function Conteudo() {
   const [busca, setBusca] = useState("")
   const [corretor, setCorretor] = useState("todos")
   const [origem, setOrigem] = useState("todas")
+  const [soFluxo, setSoFluxo] = useState(true)
   const [periodo, setPeriodo] = useState("todos")
   const [selId, setSelId] = useState<string | null>(null)
 
@@ -56,12 +57,16 @@ function Conteudo() {
     const q = busca.trim().toLowerCase()
     const agora = new Date().toISOString()
     return (dados ?? []).filter((j) => {
+      if (soFluxo && !j.noFluxo) return false
       if (corretor !== "todos" && j.corretorNome !== corretor) return false
       if (origem !== "todas" && j.origem !== origem) return false
       if (periodo !== "todos" && diasEntre(j.fechadoEm, agora) > Number(periodo)) return false
       return !q || `${j.nome} ${j.telefone} ${j.imovelRef} ${j.campanha ?? ""}`.toLowerCase().includes(q)
     })
-  }, [dados, busca, corretor, origem, periodo])
+  }, [dados, busca, corretor, origem, periodo, soFluxo])
+
+  const totalFluxo = (dados ?? []).filter((j) => j.noFluxo).length
+  const totalFora = (dados ?? []).length - totalFluxo
 
   const sel = lista.find((j) => j.leadId === selId) ?? lista[0] ?? null
 
@@ -90,7 +95,7 @@ function Conteudo() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <PageHeading title="Jornada do Cliente" subtitle="Do primeiro contato ao fechamento: campanha, reativação, IA, atendimento humano e visita de cada cliente que comprou." />
+      <PageHeading title="Jornada do Cliente" subtitle="Clientes que compraram depois de passar pelo fluxo da Patricia: automação, atendimento da IA, follow-up, aguardando atendimento, visita, negociação e fechamento." />
 
       {semEventos && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -104,6 +109,16 @@ function Conteudo() {
         <Kpi icon={Timer} label="Da chegada ao fechamento" value={kpis.n ? fmtTempo(kpis.mediaMs) : "—"} sub={kpis.n ? `média · mais rápido ${fmtTempo(kpis.rapido)}` : undefined} />
         <Kpi icon={Zap} label="Tempo economizado com a IA" value={fmtMinutos(kpis.economia)} sub={`${kpis.resp} respostas × ${MINUTOS_POR_RESPOSTA_IA} min (estimativa)`} accent />
         <Kpi icon={Bot} label="Passaram pela IA" value={`${kpis.iaPct}%`} sub={`${kpis.ia} de ${kpis.n} clientes`} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 font-medium">
+          <input type="checkbox" checked={soFluxo} onChange={(e) => setSoFluxo(e.target.checked)} className="size-4 accent-[var(--color-primary)]" />
+          Somente clientes do fluxo da Patricia
+        </label>
+        <span className="text-muted-foreground">
+          {totalFluxo} {totalFluxo === 1 ? "cliente passou" : "clientes passaram"} pelo fluxo · {totalFora} fechamento{totalFora === 1 ? "" : "s"} fora do fluxo (cadastro direto/manual)
+        </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -131,7 +146,7 @@ function Conteudo() {
         <Card className="overflow-hidden">
           <div className="max-h-[640px] overflow-auto">
             {lista.length === 0 ? (
-              <p className="p-8 text-center text-sm text-muted-foreground">Nenhum cliente encontrado.</p>
+              <p className="p-8 text-center text-sm text-muted-foreground">{soFluxo ? "Nenhum cliente do fluxo encontrado com esses filtros." : "Nenhum cliente encontrado."}</p>
             ) : lista.map((j) => (
               <button key={j.leadId} onClick={() => setSelId(j.leadId)}
                 className={cn("flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition hover:bg-muted/50", sel?.leadId === j.leadId && "bg-primary/5 shadow-[inset_3px_0_0_var(--color-primary)]")}>
