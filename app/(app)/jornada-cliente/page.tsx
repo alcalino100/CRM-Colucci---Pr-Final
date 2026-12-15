@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { fmtData, diasEntre } from "@/lib/jornada/montar"
 import type { JornadaCliente } from "@/lib/jornada/tipos"
 
-type Resposta = { ok: boolean; jornadas?: JornadaCliente[]; eventosDisponiveis?: boolean; erro?: string }
+type Resposta = { ok: boolean; jornadas?: JornadaCliente[]; eventosDisponiveis?: boolean; erro?: string; error?: string }
 
 export default function JornadaClientePage() {
   return (
@@ -33,10 +33,13 @@ function Conteudo() {
   useEffect(() => {
     let vivo = true
     fetch("/api/jornada")
-      .then((r) => r.json() as Promise<Resposta>)
-      .then((r) => {
+      .then(async (res) => {
+        const r = (await res.json().catch(() => ({ ok: false }))) as Resposta
+        return { r, status: res.status }
+      })
+      .then(({ r, status }) => {
         if (!vivo) return
-        if (!r.ok) return setErro(r.erro ?? "Erro ao carregar.")
+        if (!r.ok) return setErro(`${r.erro ?? r.error ?? "Erro ao carregar a jornada."} (código ${status})`)
         setDados(r.jornadas ?? [])
         setSemEventos(r.eventosDisponiveis === false)
       })
