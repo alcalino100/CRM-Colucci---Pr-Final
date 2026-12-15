@@ -1,14 +1,14 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Route, Banknote, Timer, Bot, Users } from "lucide-react"
+import { Banknote, Timer, Bot, Users, Zap, Link2, Search } from "lucide-react"
 import { RequireGestor } from "@/components/RequireGestor"
 import { PageHeading } from "@/components/ui/page-heading"
 import { Card, CardContent, Badge, Select, Skeleton } from "@/components/ui/primitives"
 import { TimelineCliente } from "@/components/jornada/TimelineCliente"
 import { brl } from "@/lib/labels"
 import { cn } from "@/lib/utils"
-import { fmtData, diasEntre } from "@/lib/jornada/montar"
+import { fmtData, diasEntre, fmtTempo, fmtMinutos, MINUTOS_POR_RESPOSTA_IA } from "@/lib/jornada/montar"
 import type { JornadaCliente } from "@/lib/jornada/tipos"
 
 type Resposta = { ok: boolean; jornadas?: JornadaCliente[]; eventosDisponiveis?: boolean; erro?: string; error?: string }
@@ -27,6 +27,7 @@ function Conteudo() {
   const [semEventos, setSemEventos] = useState(false)
   const [busca, setBusca] = useState("")
   const [corretor, setCorretor] = useState("todos")
+  const [origem, setOrigem] = useState("todas")
   const [periodo, setPeriodo] = useState("todos")
   const [selId, setSelId] = useState<string | null>(null)
 
@@ -49,15 +50,18 @@ function Conteudo() {
 
   const corretores = useMemo(() => Array.from(new Set((dados ?? []).map((j) => j.corretorNome))).sort(), [dados])
 
+  const origens = useMemo(() => Array.from(new Set((dados ?? []).map((j) => j.origem))).sort(), [dados])
+
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase()
     const agora = new Date().toISOString()
     return (dados ?? []).filter((j) => {
       if (corretor !== "todos" && j.corretorNome !== corretor) return false
+      if (origem !== "todas" && j.origem !== origem) return false
       if (periodo !== "todos" && diasEntre(j.fechadoEm, agora) > Number(periodo)) return false
       return !q || `${j.nome} ${j.telefone} ${j.imovelRef} ${j.campanha ?? ""}`.toLowerCase().includes(q)
     })
-  }, [dados, busca, corretor, periodo])
+  }, [dados, busca, corretor, origem, periodo])
 
   const sel = lista.find((j) => j.leadId === selId) ?? lista[0] ?? null
 
@@ -66,7 +70,12 @@ function Conteudo() {
     const total = lista.reduce((s, j) => s + (j.valor ?? 0), 0)
     const ciclo = n ? Math.round(lista.reduce((s, j) => s + j.diasCiclo, 0) / n) : 0
     const ia = lista.filter((j) => j.passouPelaIA).length
-    return { n, total, ciclo, iaPct: n ? Math.round((ia / n) * 100) : 0, ia }
+    const tempos = lista.map((j) => j.tempoTotalMs).sort((a, b) => a - b)
+    const mediaMs = n ? tempos.reduce((s, t) => s + t, 0) / n : 0
+    const rapido = tempos[0] ?? 0
+    const economia = lista.reduce((s, j) => s + j.minutosEconomizados, 0)
+    const resp = lista.reduce((s, j) => s + j.respostasIA, 0)
+    return { n, total, ciclo, mediaMs, rapido, economia, resp, iaPct: n ? Math.round((ia / n) * 100) : 0, ia }
   }, [lista])
 
   if (erro) return <p className="py-16 text-center text-muted-foreground">{erro}</p>
@@ -89,16 +98,24 @@ function Conteudo() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Kpi icon={Users} label="Clientes que compraram" value={String(kpis.n)} />
         <Kpi icon={Banknote} label="Valor vendido" value={brl(kpis.total)} accent />
-        <Kpi icon={Timer} label="Ciclo médio" value={`${kpis.ciclo} dias`} />
-        <Kpi icon={Bot} label="Passaram pela IA" value={`${kpis.iaPct}%`} sub={`${kpis.ia} de ${kpis.n}`} />
+        <Kpi icon={Timer} label="Da chegada ao fechamento" value={kpis.n ? fmtTempo(kpis.mediaMs) : "—"} sub={kpis.n ? `média · mais rápido ${fmtTempo(kpis.rapido)}` : undefined} />
+        <Kpi icon={Zap} label="Tempo economizado com a IA" value={fmtMinutos(kpis.economia)} sub={`${kpis.resp} respostas × ${MINUTOS_POR_RESPOSTA_IA} min (estimativa)`} accent />
+        <Kpi icon={Bot} label="Passaram pela IA" value={`${kpis.iaPct}%`} sub={`${kpis.ia} de ${kpis.n} clientes`} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, telefone, ref ou campanha..."
-          className="w-72 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, telefone, ref ou campanha..."
+            className="w-80 rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary" />
+        </div>
+        <Select value={origem} onChange={(e) => setOrigem(e.target.value)} aria-label="Filtrar por origem" className="w-48">
+          <option value="todas">Todas as origens</option>
+          {origens.map((o) => <option key={o}>{o}</option>)}
+        </Select>
         <Select value={corretor} onChange={(e) => setCorretor(e.target.value)} aria-label="Filtrar por corretor" className="w-52">
           <option value="todos">Todos os corretores</option>
           {corretores.map((c) => <option key={c}>{c}</option>)}
@@ -143,9 +160,21 @@ function Conteudo() {
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="slate">Corretor: {sel.corretorNome}</Badge>
                   <Badge variant="green">{brl(sel.valor ?? undefined)}</Badge>
-                  <Badge variant="blue">{sel.diasCiclo} {sel.diasCiclo === 1 ? "dia" : "dias"} de ciclo</Badge>
+                  <Badge variant="blue">{fmtTempo(sel.tempoTotalMs)} até fechar</Badge>
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Mini label="Chegada" valor={fmtData(sel.entradaEm)} />
+                <Mini label="1º atendimento" valor={sel.primeiroAtendimentoMs != null ? `após ${fmtTempo(sel.primeiroAtendimentoMs)}` : "sem registro"} />
+                <Mini label="Respostas da IA" valor={sel.respostasIA ? `${sel.respostasIA} · ≈ ${fmtMinutos(sel.minutosEconomizados)} poupados` : "—"} />
+                <Mini label="Origem" valor={sel.origem} />
+              </div>
+              {sel.unificouCadastros && (
+                <p className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                  <Link2 className="mt-0.5 size-3.5 shrink-0" />
+                  Este cliente tinha mais de um cadastro com o mesmo telefone. A jornada foi unificada a partir do cadastro mais antigo.
+                </p>
+              )}
               <p className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-sm leading-relaxed">{sel.resumo}</p>
               <TimelineCliente etapas={sel.etapas} />
             </CardContent>
@@ -156,7 +185,7 @@ function Conteudo() {
   )
 }
 
-function Kpi({ icon: Icon, label, value, sub, accent }: { icon: typeof Route; label: string; value: string; sub?: string; accent?: boolean }) {
+function Kpi({ icon: Icon, label, value, sub, accent }: { icon: typeof Users; label: string; value: string; sub?: string; accent?: boolean }) {
   return (
     <Card>
       <CardContent className="flex items-center gap-4 p-4 pt-5">
@@ -170,5 +199,14 @@ function Kpi({ icon: Icon, label, value, sub, accent }: { icon: typeof Route; la
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+function Mini({ label, valor }: { label: string; valor: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-sm font-semibold leading-snug">{valor}</p>
+    </div>
   )
 }

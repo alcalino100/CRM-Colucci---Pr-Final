@@ -7,6 +7,46 @@ const fmtData = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { tim
 const fmtHora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })
 
+/** Estimativa conservadora de quanto tempo uma atendente gastaria por resposta que a IA enviou. */
+export const MINUTOS_POR_RESPOSTA_IA = 3
+
+/** "45 s", "12 min", "3 h 20 min", "5 dias". */
+export function fmtTempo(ms: number): string {
+  const min = Math.round(ms / 60_000)
+  if (min < 1) return "menos de 1 min"
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h} h${min % 60 ? ` ${min % 60} min` : ""}`
+  const d = Math.round(ms / 86_400_000)
+  return `${d} ${d === 1 ? "dia" : "dias"}`
+}
+
+/** Minutos → "2 h 30 min" / "45 min". */
+export function fmtMinutos(min: number): string {
+  if (min < 1) return "0 min"
+  return fmtTempo(min * 60_000)
+}
+
+/**
+ * Une cadastros do MESMO telefone (ex.: lead sumiu do CRM e foi recadastrado): a jornada parte do
+ * cadastro mais antigo e junta campanha, reativação e observações de todos. `principal` é o fechado.
+ */
+export function unirLeads(principal: LeadRow, outros: LeadRow[]): LeadRow {
+  if (!outros.length) return principal
+  const todos = [...outros, principal].sort((a, b) => a.criado_em.localeCompare(b.criado_em))
+  const primeiro = todos[0]
+  return {
+    ...principal,
+    criado_em: primeiro.criado_em,
+    meta_campaign_id: todos.find((l) => l.meta_campaign_id)?.meta_campaign_id ?? null,
+    utm_campaign: todos.find((l) => l.utm_campaign)?.utm_campaign ?? null,
+    referencia_imovel: principal.referencia_imovel || primeiro.referencia_imovel,
+    observacoes: todos.map((l) => l.observacoes ?? "").filter(Boolean).join("\n"),
+    reativado_em: todos.map((l) => l.reativado_em).filter(Boolean).sort()[0] ?? null,
+    reativacoes_count: todos.reduce((n, l) => n + (l.reativacoes_count ?? 0), 0),
+  }
+}
+
 export function diasEntre(a: string, b: string): number {
   return Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000))
 }
@@ -69,6 +109,7 @@ export function montarJornada(
   eventos: EventoRow[],
   logs: LogRow[],
   ctx: ContextoMontagem,
+  extra: { respostasIA?: number; unificouCadastros?: boolean } = {},
 ): JornadaCliente {
   const corretor = ctx.nomeUsuario(lead.corretor_id)
   const campanha = ctx.nomeCampanha(lead.meta_campaign_id) ?? lead.utm_campaign ?? null
@@ -106,7 +147,7 @@ export function montarJornada(
   const evIA = eventos.find((e) => e.status_novo && ETAPAS_IA.has(e.status_novo))
   const handoff = logs.find((l) => l.event_type === "ia_handoff_humano")
   const qual = extrairQualificacao(lead.observacoes)
-  const passouPelaIA = Boolean(evIA || handoff || qual)
+  const passouPelaIA = Boolean(evIA || handoff || qual || (extra.respostasIA ?? 0) > 0)
   if (passouPelaIA) {
     const quando = evIA?.ocorrido_em ?? handoff?.created_at ?? lead.criado_em
     etapas.push({
@@ -120,7 +161,8 @@ export function montarJornada(
 
   // 4) Conversa humana: primeira entrada em atendimento_humano (ou handoff da IA)
   const evHum = eventos.find((e) => e.status_novo === "atendimento_humano")
-  const quandoHum = evHum?.ocorrido_em ?? handoff?.created_at
+  const pausaManual = logs.find((l) => l.event_type === "ia_pausada_mensagem_manual")
+  const quandoHum = evHum?.ocorrido_em ?? handoff?.created_at ?? pausaManual?.created_at
   if (quandoHum) {
     const quem = ctx.nomeUsuario(evHum?.responsavel_id ?? lead.corretor_id)
     etapas.push({
@@ -158,6 +200,11 @@ export function montarJornada(
   })
 
   etapas.sort((a, b) => new Date(a.quando).getTime() - new Date(b.quando).getTime())
+  etapas.forEach((e, i) => {
+    if (i > 0) e.desdeAnterior = fmtTempo(Math.max(0, new Date(e.quando).getTime() - new Date(etapas[i - 1].quando).getTime()))
+  })
+  const primeiroAtend = etapas.find((e) => e.tipo === "ia" || e.tipo === "humano")
+  const respostasIA = extra.respostasIA ?? 0
 
   const dias = diasEntre(lead.criado_em, fechadoEm)
   const partes = [`${lead.nome} entrou em ${fmtData(lead.criado_em)}${campanha ? ` na campanha “${campanha}”` : ""} do corretor ${corretor}`]
@@ -171,7 +218,12 @@ export function montarJornada(
     leadId: lead.id, nome: lead.nome, telefone: lead.telefone,
     corretorId: lead.corretor_id, corretorNome: corretor, campanha,
     origem: lead.origem || "—", imovelRef: ref, valor: lead.valor_proposta,
-    fechadoEm, entradaEm: lead.criado_em, diasCiclo: dias, passouPelaIA, etapas, resumo,
+    fechadoEm, entradaEm: lead.criado_em, diasCiclo: dias,
+    tempoTotalMs: Math.max(0, new Date(fechadoEm).getTime() - new Date(lead.criado_em).getTime()),
+    primeiroAtendimentoMs: primeiroAtend ? Math.max(0, new Date(primeiroAtend.quando).getTime() - new Date(lead.criado_em).getTime()) : null,
+    respostasIA, minutosEconomizados: respostasIA * MINUTOS_POR_RESPOSTA_IA,
+    unificouCadastros: extra.unificouCadastros ?? false,
+    passouPelaIA, etapas, resumo,
   }
 }
 

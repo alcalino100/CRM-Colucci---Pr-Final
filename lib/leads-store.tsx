@@ -18,6 +18,7 @@ import { isCorretorDe, isGestorNivel, isSomenteLeitura } from "./roles"
 import { supabase } from "./supabase/client"
 import { useAuth } from "./auth-context"
 import { normalizePhone } from "./labels"
+import { lerTodasAsPaginas } from "./leads-store/paginar"
 import type { Store, NotifyOpts, AuditInput } from "./leads-store/types"
 import {
   rowToLead,
@@ -102,12 +103,17 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
 
   // ---------- Carregamento inicial + Realtime ----------
   const loadLeads = useCallback(async () => {
-    const { data } = await supabase.from("leads").select(LEAD_COLUMNS).order("criado_em", { ascending: false })
+    // Pagina: o PostgREST corta em 1000 linhas e os leads mais antigos sumiam do CRM.
+    const data = await lerTodasAsPaginas((de, ate) =>
+      supabase.from("leads").select(LEAD_COLUMNS).order("criado_em", { ascending: false }).order("id").range(de, ate),
+    )
     if (data) setLeads(data.map(rowToLead))
   }, [])
 
   const loadVisits = useCallback(async () => {
-    const { data } = await supabase.from("visitas").select(VISITAS_COLUMNS)
+    const data = await lerTodasAsPaginas((de, ate) =>
+      supabase.from("visitas").select(VISITAS_COLUMNS).order("id").range(de, ate),
+    )
     if (data) setVisits(data.map(rowToVisit))
   }, [])
 

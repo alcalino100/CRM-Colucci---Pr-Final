@@ -62,3 +62,55 @@ describe("montarJornada", () => {
 describe("diasEntre", () => {
   it("nunca é negativo", () => expect(diasEntre("2026-02-01", "2026-01-01")).toBe(0))
 })
+
+import { fmtTempo, fmtMinutos, unirLeads, MINUTOS_POR_RESPOSTA_IA } from "@/lib/jornada/montar"
+
+describe("fmtTempo / fmtMinutos", () => {
+  it("formata de segundos a dias", () => {
+    expect(fmtTempo(20_000)).toBe("menos de 1 min")
+    expect(fmtTempo(12 * 60_000)).toBe("12 min")
+    expect(fmtTempo(200 * 60_000)).toBe("3 h 20 min")
+    expect(fmtTempo(5 * 86_400_000)).toBe("5 dias")
+    expect(fmtTempo(86_400_000)).toBe("1 dia")
+    expect(fmtMinutos(0)).toBe("0 min")
+    expect(fmtMinutos(90)).toBe("1 h 30 min")
+  })
+})
+
+describe("unirLeads (cadastro duplicado do mesmo telefone)", () => {
+  const antigo: LeadRow = { ...lead, id: "old", status: "negociando", criado_em: "2026-10-20T17:03:00Z", meta_campaign_id: "c1", observacoes: "[QUALIFICAÇÃO IA — 20/10/2026] x\nResumo: antigo", fechado_em: null, reativado_em: null, reativacoes_count: 0 }
+  const novo: LeadRow = { ...lead, id: "new", criado_em: "2026-12-15T13:03:00Z", meta_campaign_id: null, observacoes: "", reativado_em: null, reativacoes_count: 0 }
+  it("parte do cadastro mais antigo e mantém o fechamento do principal", () => {
+    const u = unirLeads(novo, [antigo])
+    expect(u.id).toBe("new")
+    expect(u.criado_em).toBe("2026-10-20T17:03:00Z")
+    expect(u.meta_campaign_id).toBe("c1")
+    expect(u.observacoes).toContain("antigo")
+  })
+  it("sem outros, devolve o mesmo lead", () => expect(unirLeads(novo, [])).toBe(novo))
+})
+
+describe("tempo e economia da IA", () => {
+  it("calcula tempo total, 1º atendimento, intervalos e economia", () => {
+    const j = montarJornada(
+      { ...lead, observacoes: "", reativado_em: null },
+      [],
+      [{ lead_id: "l1", tipo: "etapa", status_anterior: "novo", status_novo: "atendimento_humano", responsavel_id: "p", ocorrido_em: "2026-10-02T12:30:00Z" }],
+      [],
+      ctx,
+      { unificouCadastros: true },
+    )
+    expect(j.primeiroAtendimentoMs).toBe(30 * 60_000)
+    expect(j.minutosEconomizados).toBe(0)
+    expect(j.unificouCadastros).toBe(true)
+    expect(j.etapas[1].desdeAnterior).toBe("30 min")
+    expect(j.passouPelaIA).toBe(false)
+    const comIA = montarJornada({ ...lead, observacoes: "", reativado_em: null }, [], [], [], ctx, { respostasIA: 10 })
+    expect(comIA.minutosEconomizados).toBe(10 * MINUTOS_POR_RESPOSTA_IA)
+    expect(comIA.passouPelaIA).toBe(true)
+  })
+  it("pausa manual da IA conta como entrada do atendimento humano", () => {
+    const j = montarJornada({ ...lead, observacoes: "", reativado_em: null }, [], [], [{ lead_id: "l1", event_type: "ia_pausada_mensagem_manual", event_title: "x", created_at: "2026-10-02T12:05:00Z" }], ctx)
+    expect(j.etapas.some((e) => e.tipo === "humano")).toBe(true)
+  })
+})
