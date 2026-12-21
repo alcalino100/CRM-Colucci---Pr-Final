@@ -47,6 +47,10 @@
     {
       "path": "/api/meta/relatorios/mensal",
       "schedule": "0 12 1 * *"
+    },
+    {
+      "path": "/api/qualidade/avaliar",
+      "schedule": "15 * * * *"
     }
   ]
 }
