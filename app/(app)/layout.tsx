@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { BellRing, Building2, CalendarDays, KanbanSquare, LayoutDashboard, LogOut, Menu, KeyRound, Shield, ScrollText, BarChart3, ClipboardCheck, FileSignature, MessageCircle, MessagesSquare, UserCircle, UsersRound, X, Handshake, UserPlus, Zap, Workflow, Inbox, ChevronDown, Bot, Crown, Archive, HeartHandshake, Route } from "lucide-react"
+import { BellRing, Building2, CalendarDays, KanbanSquare, LayoutDashboard, LogOut, Menu, KeyRound, Shield, ScrollText, BarChart3, ClipboardCheck, FileSignature, MessageCircle, MessagesSquare, UserCircle, UsersRound, X, Handshake, UserPlus, Zap, Workflow, Inbox, ChevronDown, Bot, Crown, Archive, HeartHandshake, Route, Gauge } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import type { Role } from "@/lib/mock-data"
 import { ROLE_LABEL, isAdminRole, isGestorNivel, isRelacoesPublicas, isSomenteLeitura, nivelRole, podeLocacao, podeRelacoesPublicas, podeVendas } from "@/lib/roles"
@@ -88,6 +88,7 @@ const NAV_RP: { href: string; label: string; icon: any; roles: Role[] }[] = [
 const NAV_IA: { href: string; label: string; icon: any; roles: Role[] }[] = [
   { href: "/ai-agents", label: "IA Conversacional", icon: Bot, roles: ["gestor"] },
   { href: "/assistente", label: "Assistente Virtual", icon: MessagesSquare, roles: ["gestor"] },
+  { href: "/qualidade", label: "Qualidade por setor", icon: Gauge, roles: ["gestor"] },
 ]
 
 const NAV2: { href: string; label: string; icon: any; roles: Role[] }[] = [
