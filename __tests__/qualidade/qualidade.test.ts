@@ -75,3 +75,37 @@ describe("alertas", () => {
   })
   it("meta por setor sobrepõe a geral", () => expect(resumirSetores([], AGORA, 80, { vendas: 90 }).find((s) => s.setor === "vendas")?.meta).toBe(90))
 })
+
+import { gerarRespostas } from "@/lib/qualidade/agente-respostas"
+import { QUESTIONARIO, montarTexto } from "@/lib/qualidade/questionario"
+
+describe("agente do questionário", () => {
+  const total = QUESTIONARIO.reduce((s, x) => s + x.perguntas.length, 0)
+  it("cobre os 7 setores com 25 perguntas e toda base tem resposta", () => {
+    expect(total).toBe(25)
+    expect(QUESTIONARIO.flatMap((s) => s.perguntas).every((p) => p.base.length > 40)).toBe(true)
+  })
+  it("sem IA devolve as respostas-base", async () => {
+    const r = await gerarRespostas({}, null)
+    expect(r.flatMap((s) => s.respostas).every((x) => x.origem === "base")).toBe(true)
+  })
+  it("com IA usa a resposta dela; se vier incompleta ou falhar, cai na base", async () => {
+    let n = 0
+    const r = await gerarRespostas({ x: 1 }, async (p) => {
+      n++
+      if (n === 2) throw new Error("falhou")
+      if (n === 3) return { chamadas: [{ name: "responder", input: { respostas: ["só uma"] } }], tokensTotal: 1, modelo: "x" } as never
+      const qtd = Number(String(p.messages[0].content).match(/Pergunta \d+:/g)?.length)
+      return { chamadas: [{ name: "responder", input: { respostas: Array.from({ length: qtd }, () => "resposta ia") } }], tokensTotal: 1, modelo: "x" } as never
+    })
+    const origens = r.map((s) => s.respostas[0].origem)
+    expect(origens[0]).toBe("ia")
+    expect(origens[1]).toBe("base")
+    expect(origens[2]).toBe("base")
+  })
+  it("texto sai no formato do formulário", () => {
+    const t = montarTexto([{ titulo: "Vendas", respostas: [{ pergunta: "P?", resposta: "R" }] }], "x", "21/12/2026")
+    expect(t).toContain("=== VENDAS ===")
+    expect(t).toContain("1. P?\nR")
+  })
+})

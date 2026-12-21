@@ -104,3 +104,23 @@ export async function resolverAlerta(id: number): Promise<boolean> {
   const { error } = await sdb().from("qualidade_alertas").update({ resolvido_em: new Date().toISOString() }).eq("id", id).is("resolvido_em", null)
   return !error
 }
+
+/** Números reais do CRM (últimos 30 dias) que o agente usa para embasar o rascunho. Nada pessoal: só contagens. */
+export async function contextoParaQuestionario(agora = new Date()): Promise<Record<string, string | number>> {
+  const desde = new Date(agora.getTime() - 30 * 86400_000).toISOString()
+  const { data } = await sdb().from("assistente_conversas").select("status,departamento,intencao_atual").gte("criado_em", desde).limit(5000)
+  const conv: any[] = data ?? []
+  const ctx: Record<string, string | number> = {
+    "Atendimentos do Assistente Virtual (30 dias)": conv.length,
+    "Transferidos para a equipe": conv.filter((c) => c.status === "transferida").length,
+    "Resolvidos pela IA": conv.filter((c) => c.status === "resolvida_ia").length,
+    "Decisão do dono": "responder rápido; resposta humana em até 1 hora, depois avisar o Ricardinho repetidamente; tom formal em cobrança e reclamação; atendimento 24 horas pela IA",
+  }
+  const porSetor: Record<string, number> = {}
+  for (const c of conv) { const k = c.departamento || c.intencao_atual; if (k) porSetor[k] = (porSetor[k] ?? 0) + 1 }
+  const top = Object.entries(porSetor).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(", ")
+  if (top) ctx["Assuntos mais frequentes (30 dias)"] = top
+  const { data: av } = await sdb().from("qualidade_avaliacoes").select("setor,reclamacao").gte("avaliado_em", desde).limit(5000)
+  if (av?.length) ctx["Atendimentos avaliados / com reclamação"] = `${av.length} / ${av.filter((a: any) => a.reclamacao).length}`
+  return ctx
+}
